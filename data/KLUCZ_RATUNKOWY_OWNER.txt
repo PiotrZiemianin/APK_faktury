@@ -1,0 +1,9 @@
+============================================================
+  FAKTUFLOW - LOKALNY KLUCZ RATUNKOWY GŁÓWNEGO ADMINISTRATORA
+============================================================
+Wygenerowano podczas pierwszej instalacji: 2026-12-11T08:36:13.169Z
+Klucz ratunkowy Właściciela: FF-RATUNEK-2026-9X4K-77M2
+
+Przechowuj ten klucz w bezpiecznym miejscu.
+Służy do odzyskania dostępu przez Głównego Administratora (login: admin)
+w oknie "Zapomniałem hasła" na ekranie startowym FaktuFlow.

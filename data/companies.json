@@ -1,0 +1,20 @@
+[
+  {
+    "id": "faktuflow_demo",
+    "name": "FaktuFlow Handlowy Sp. z o.o.",
+    "nip": "5261040828",
+    "city": "Warszawa",
+    "address": "ul. Prosta 51, 00-838 Warszawa",
+    "dbFile": "faktuflow_demo.sqlite",
+    "licensedSeats": 5
+  },
+  {
+    "id": "alfa_market",
+    "name": "Alfa-Market Ziemianin & Fiedor s.c.",
+    "nip": "6762451190",
+    "city": "Kraków",
+    "address": "ul. Kamieńskiego 11, 30-644 Kraków",
+    "dbFile": "alfa_market.sqlite",
+    "licensedSeats": 3
+  }
+]
