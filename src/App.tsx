@@ -497,6 +497,7 @@ export const App: React.FC = () => {
               {activeSection === 'ai' && (
                 <AiAssistantPanel
                   data={data}
+                  user={user}
                   mode="FULL"
                   onNavigate={(sec) => {
                     if (allowedSections.includes(sec)) setActiveSection(sec);
@@ -516,6 +517,7 @@ export const App: React.FC = () => {
         {aiDrawerOpen && data && activeSection !== 'ai' && (
           <AiAssistantPanel
             data={data}
+            user={user}
             mode="DRAWER"
             onClose={() => setAiDrawerOpen(false)}
             onNavigate={(sec) => {

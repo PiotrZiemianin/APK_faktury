@@ -1,19 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
+  Cpu,
   Mic,
   MicOff,
   Send,
+  Settings2,
+  Trash2,
   TrendingUp,
   Wand2,
   X,
 } from 'lucide-react';
 import { api } from '../api';
-import { BootstrapData, SectionId } from '../types';
+import {
+  callExternalLlmWithErpContext,
+  LlmConfig,
+  processSmartLocalAi,
+  SmartAiAction,
+  SmartAiContext,
+} from '../smartAiEngine';
+import { BootstrapData, SectionId, UserAccount } from '../types';
 
 interface Props {
   data: BootstrapData;
+  user: UserAccount;
   mode: 'DRAWER' | 'FULL';
   onClose?: () => void;
   onNavigate: (section: SectionId) => void;
@@ -26,15 +37,27 @@ interface ChatMsg {
   text: string;
 }
 
-const QUICK_PROMPTS = [
-  'Wystaw szkic faktury dla Budimex na 4 wiertarki Bosch',
-  'Prognoza zatowarowania przed weekendem',
-  'Wykryj anomalie i przeterminowane płatności',
-  'Otwórz stanowisko kasowe POS',
+const LLM_STORAGE_KEY = 'faktuflow_llm_config_v1';
+
+const DEFAULT_LLM_CONFIG: LlmConfig = {
+  provider: 'LOCAL_NLU',
+  apiKey: '',
+  model: 'gemini-2.5-flash',
+  endpoint: 'http://127.0.0.1:11434',
+};
+
+const EXAMPLE_HINTS = [
+  'Ile mamy szlifierek Makita i gdzie leżą?',
+  'Jakie saldo i rabat ma Budimex?',
+  'Zrób szkic faktury dla Instal-Tech na 2 szlifierki i 4 piany Soudal',
+  'Policz marżę: zakup 180 netto, sprzedaż 260 netto',
+  'Kto nam zalega z płatnościami?',
+  'Przesuń 3 sztuki Makita z magazynu na sklep',
 ];
 
 export const AiAssistantPanel: React.FC<Props> = ({
   data,
+  user,
   mode,
   onClose,
   onNavigate,
@@ -44,12 +67,24 @@ export const AiAssistantPanel: React.FC<Props> = ({
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: 'assistant',
-      text: 'Asystent operacyjny FaktuFlow gotowy. Wydaj polecenie w języku naturalnym (np. utworzenie szkicu faktury wymagającego akceptacji człowieka, prognoza zatowarowania lub przejście do wybranego modułu).',
+      text:
+        `Dzień dobry, ${user.full_name.split(' ')[0]}! Pracuję na żywej bazie podmiotu ${data.company.name}.\n` +
+        `Możesz pytać mnie własnymi słowami o dowolny towar, ceny, stany w oddziałach, zadłużenie klientów, wyliczenia marży/VAT albo zlecać operacje (wielopozycyjne szkice faktur/proform, przesunięcia MM, parowanie przelewów, opisy produktów).`,
     },
   ]);
   const [input, setInput] = useState('');
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [showLlmModal, setShowLlmModal] = useState(false);
+  const [llmConfig, setLlmConfig] = useState<LlmConfig>(() => {
+    try {
+      const saved = localStorage.getItem(LLM_STORAGE_KEY);
+      return saved ? { ...DEFAULT_LLM_CONFIG, ...JSON.parse(saved) } : DEFAULT_LLM_CONFIG;
+    } catch {
+      return DEFAULT_LLM_CONFIG;
+    }
+  });
+
   const [insights, setInsights] = useState<{
     forecast: any[];
     priceRecs: any[];
@@ -57,6 +92,7 @@ export const AiAssistantPanel: React.FC<Props> = ({
   }>({ forecast: [], priceRecs: [], anomalies: [] });
   const [selectedProdForCopy, setSelectedProdForCopy] = useState<number>(data.products[0]?.id || 1);
   const [generatedCopy, setGeneratedCopy] = useState<string>('');
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     api
@@ -65,24 +101,102 @@ export const AiAssistantPanel: React.FC<Props> = ({
       .catch(() => {});
   }, [data.documents.length, data.products.length]);
 
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, busy]);
+
+  const executeErpAction = async (action?: SmartAiAction): Promise<string> => {
+    if (!action) return '';
+    switch (action.type) {
+      case 'CREATE_DRAFT': {
+        const res = await api.createDocument(action.payload);
+        await onRefresh();
+        notify(`Utworzono szkic ${res.document.doc_number} (wymaga zatwierdzenia człowieka).`, 'info');
+        return `\n\n[Zapisano w bazie jako: **${res.document.doc_number}**, kwota brutto: **${res.document.total_gross.toFixed(2)} PLN**]`;
+      }
+      case 'AUTO_PAIR_BANK': {
+        const res = await api.autoPairBankTransfers();
+        await onRefresh();
+        return res.pairedCount > 0
+          ? `\n\n[Sparowano automatycznie **${res.pairedCount}** przelewów bankowych i rozliczono faktury: ${res.paired.map((p: any) => p.invoice).join(', ')}]`
+          : `\n\n[Brak oczekujących niesparowanych przelewów pasujących do otwartych faktur.]`;
+      }
+      case 'FLUSH_KSEF': {
+        const res = await api.flushKsefQueue();
+        await onRefresh();
+        return `\n\n[Wysłano do KSeF **${res.sentCount}** faktur z kolejki Offline24 i pobrano poświadczenia UPO.]`;
+      }
+      case 'IMPORT_KSEF_PZ': {
+        const res = await api.createPzFromKsefIncoming(action.payload.id);
+        await onRefresh();
+        return `\n\n[Zarejestrowano przyjęcie magazynowe **${res.pzNumber}** i zwiększono stany w Magazynie Centralnym.]`;
+      }
+      case 'CREATE_MM_TRANSFER': {
+        const res = await api.createWarehouseDoc(action.payload);
+        await onRefresh();
+        return `\n\n[Zatwierdzono dokument magazynowy **${res.docNumber}** i zaktualizowano stany oddziałów.]`;
+      }
+      case 'UPDATE_PRODUCT_DESC': {
+        const res = await api.generateProductDescription(action.payload.productId);
+        await onRefresh();
+        return `\n\n[Zapisano nowy opis w bazie]: *"${res.description}"*`;
+      }
+      default:
+        return '';
+    }
+  };
+
   const sendPrompt = async (promptText?: string) => {
     const q = (promptText ?? input).trim();
     if (!q) return;
-    setMessages((prev) => [...prev, { role: 'user', text: q }]);
+    const nextHistory = [...messages, { role: 'user' as const, text: q }];
+    setMessages(nextHistory);
     setInput('');
     setBusy(true);
+
+    const ctx: SmartAiContext = {
+      companyName: data.company.name,
+      companyNip: data.company.nip,
+      offlineMode: data.settings.offline_mode === 'true',
+      userRole: user.role,
+      userName: user.full_name,
+      products: data.products,
+      contractors: data.contractors,
+      documents: data.documents,
+      financeOps: data.financeOps,
+      ksefIncoming: data.ksefIncoming,
+      history: messages,
+    };
+
     try {
-      const res = await api.sendAiPrompt(q);
-      setMessages((prev) => [...prev, { role: 'assistant', text: res.reply }]);
-      if (res.createdDraft) {
-        await onRefresh();
-        notify(`Utworzono szkic AI ${res.createdDraft} (wymaga zatwierdzenia operatora).`, 'info');
+      const useExternal =
+        llmConfig.provider !== 'LOCAL_NLU' &&
+        (llmConfig.provider === 'OLLAMA' || llmConfig.apiKey.trim().length > 5);
+
+      const result = useExternal
+        ? await callExternalLlmWithErpContext(q, ctx, llmConfig)
+        : processSmartLocalAi(q, ctx);
+
+      let actionSuffix = '';
+      if (result.action) {
+        actionSuffix = await executeErpAction(result.action);
       }
-      if (res.navigateTo) {
-        onNavigate(res.navigateTo as SectionId);
+
+      setMessages((prev) => [...prev, { role: 'assistant', text: result.reply + actionSuffix }]);
+
+      if (result.navigateTo) {
+        onNavigate(result.navigateTo);
       }
     } catch (err: any) {
-      setMessages((prev) => [...prev, { role: 'assistant', text: `Błąd: ${err.message}` }]);
+      // Graceful fallback to local smart NLU if external API key fails
+      const fallback = processSmartLocalAi(q, ctx);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          text: `*(Uwaga: połączenie z zewnętrznym API ${llmConfig.provider} zwróciło błąd: ${err.message} — odpowiadam za pomocą wbudowanego silnika NLU)*\n\n${fallback.reply}`,
+        },
+      ]);
     } finally {
       setBusy(false);
     }
@@ -91,9 +205,9 @@ export const AiAssistantPanel: React.FC<Props> = ({
   const toggleVoiceCommand = () => {
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      const demoVoice = 'Prognoza zatowarowania przed weekendem';
+      const demoVoice = 'Ile mamy szlifierek Makita i jaka jest jej cena?';
       setInput(demoVoice);
-      notify('Wstawiono przykładową komendę głosową.', 'info');
+      notify('Brak mikrofonu WebSpeech — wstawiono przykładowe zapytanie głosowe.', 'info');
       return;
     }
     if (listening) {
@@ -117,28 +231,165 @@ export const AiAssistantPanel: React.FC<Props> = ({
     rec.start();
   };
 
+  const saveLlmSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    localStorage.setItem(LLM_STORAGE_KEY, JSON.stringify(llmConfig));
+    setShowLlmModal(false);
+    notify(
+      llmConfig.provider === 'LOCAL_NLU'
+        ? 'Aktywowano zaawansowany lokalny silnik NLU FaktuFlow (bez klucza API).'
+        : `Zapisano połączenie z modelem zewnętrznym: ${llmConfig.provider} (${llmConfig.model}).`,
+      'success'
+    );
+  };
+
+  const engineBadgeLabel =
+    llmConfig.provider === 'LOCAL_NLU'
+      ? 'Silnik: Lokalny NLU + Baza SQLite'
+      : `Silnik: ${llmConfig.provider} (${llmConfig.model})`;
+
+  const renderLlmModal = () =>
+    showLlmModal && (
+      <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+        <form
+          onSubmit={saveLlmSettings}
+          className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden text-xs"
+        >
+          <div className="bg-[#1d467d] text-white px-4 py-2 font-bold flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <Cpu className="w-4 h-4" /> Konfiguracja silnika Asystenta AI
+            </span>
+            <button type="button" onClick={() => setShowLlmModal(false)} className="cursor-pointer">
+              ✕
+            </button>
+          </div>
+          <div className="p-4 space-y-3">
+            <div className="p-2.5 bg-[#f4f6f9] border border-[#cbd3de] text-[#334155]">
+              Domyślnie FaktuFlow używa <strong>wbudowanego polskiego silnika NLU</strong> (działa offline bez klucza, rozumie odmianę słów, pamięta kontekst rozmowy i wykonuje operacje na bazie). Opcjonalnie możesz podłączyć zewnętrzny model LLM:
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Wybór dostawcy modelu AI:</label>
+              <select
+                value={llmConfig.provider}
+                onChange={(e) => {
+                  const p = e.target.value as LlmConfig['provider'];
+                  const defaultModel =
+                    p === 'GEMINI'
+                      ? 'gemini-2.5-flash'
+                      : p === 'OPENAI'
+                      ? 'gpt-4o-mini'
+                      : p === 'OLLAMA'
+                      ? 'llama3.2'
+                      : 'local-nlu-v2';
+                  setLlmConfig({ ...llmConfig, provider: p, model: defaultModel });
+                }}
+                className="erp-input w-full"
+              >
+                <option value="LOCAL_NLU">Wbudowany Silnik NLU FaktuFlow (Offline, bez klucza API)</option>
+                <option value="GEMINI">Google Gemini API (np. darmowy klucz z Google AI Studio)</option>
+                <option value="OPENAI">OpenAI API (GPT-4o / GPT-4o-mini)</option>
+                <option value="OLLAMA">Lokalna Ollama na komputerze (http://127.0.0.1:11434)</option>
+              </select>
+            </div>
+
+            {llmConfig.provider !== 'LOCAL_NLU' && (
+              <>
+                {llmConfig.provider !== 'OLLAMA' ? (
+                  <div>
+                    <label className="block font-semibold mb-1">Klucz API ({llmConfig.provider}):</label>
+                    <input
+                      type="password"
+                      value={llmConfig.apiKey}
+                      onChange={(e) => setLlmConfig({ ...llmConfig, apiKey: e.target.value })}
+                      placeholder={llmConfig.provider === 'GEMINI' ? 'AIzaSy...' : 'sk-...'}
+                      className="erp-input w-full font-mono"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block font-semibold mb-1">Adres lokalnego serwera Ollama:</label>
+                    <input
+                      type="text"
+                      value={llmConfig.endpoint || 'http://127.0.0.1:11434'}
+                      onChange={(e) => setLlmConfig({ ...llmConfig, endpoint: e.target.value })}
+                      className="erp-input w-full font-mono"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block font-semibold mb-1">Nazwa modelu:</label>
+                  <input
+                    type="text"
+                    value={llmConfig.model}
+                    onChange={(e) => setLlmConfig({ ...llmConfig, model: e.target.value })}
+                    className="erp-input w-full font-mono"
+                  />
+                </div>
+              </>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#e1e6ed]">
+              <button type="button" onClick={() => setShowLlmModal(false)} className="erp-btn">
+                Anuluj
+              </button>
+              <button type="submit" className="erp-btn-primary">
+                Zapisz ustawienia AI
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    );
+
   if (mode === 'DRAWER') {
     return (
       <aside className="w-96 bg-[#f5f7fa] border-l border-[#b8c2cf] flex flex-col h-full shrink-0">
         <div className="px-3 py-2 bg-[#1d467d] text-white flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Bot className="w-4 h-4" />
-            <div>
+          <div className="flex items-center gap-2 min-w-0">
+            <Bot className="w-4 h-4 shrink-0" />
+            <div className="truncate">
               <div className="text-xs font-bold">Panel Asystenta AI [F9]</div>
-              <div className="text-[10px] text-[#c8daf2]">Sterowanie poleceniami tekstowymi i głosowymi</div>
+              <div className="text-[10px] text-[#c8daf2] truncate">{engineBadgeLabel}</div>
             </div>
           </div>
-          {onClose && (
-            <button type="button" onClick={onClose} className="text-white hover:opacity-80 cursor-pointer">
-              <X className="w-4 h-4" />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowLlmModal(true)}
+              title="Ustawienia silnika AI (Lokalny NLU / Gemini / OpenAI / Ollama)"
+              className="p-1 hover:bg-[#153561] rounded-[2px] cursor-pointer"
+            >
+              <Settings2 className="w-3.5 h-3.5" />
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() =>
+                setMessages([
+                  {
+                    role: 'assistant',
+                    text: 'Wyczyszczono historię rozmowy. Zadaj dowolne pytanie o towary, klientów, płatności lub dokumenty.',
+                  },
+                ])
+              }
+              title="Wyczyść rozmowę"
+              className="p-1 hover:bg-[#153561] rounded-[2px] cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+            {onClose && (
+              <button type="button" onClick={onClose} className="p-1 hover:bg-[#153561] rounded-[2px] cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         {insights.anomalies.length > 0 && (
           <div className="p-2 bg-[#fdf3e1] border-b border-[#dfc088] text-[#5c3904] text-[11px]">
             <div className="font-bold flex items-center gap-1">
-              <AlertTriangle className="w-3.5 h-3.5" /> Ostrzeżenia analityczne ({insights.anomalies.length}):
+              <AlertTriangle className="w-3.5 h-3.5" /> Alert z bazy ({insights.anomalies.length}):
             </div>
             <div>{insights.anomalies[0].title}</div>
           </div>
@@ -151,26 +402,30 @@ export const AiAssistantPanel: React.FC<Props> = ({
               className={`p-2.5 rounded-[2px] whitespace-pre-line leading-relaxed border ${
                 m.role === 'user'
                   ? 'bg-[#e8eff8] border-[#9cb6db] text-[#0d2547] ml-6'
-                  : 'bg-[#f8fafc] border-[#cbd3de] text-[#1e242b] mr-4'
+                  : 'bg-[#f8fafc] border-[#cbd3de] text-[#1e242b] mr-3'
               }`}
             >
               {m.text}
             </div>
           ))}
-          {busy && <div className="text-xs text-[#1d467d]">Analizowanie bazy danych...</div>}
+          {busy && <div className="text-xs text-[#1d467d]">Przetwarzanie zapytania na danych firmy...</div>}
+          <div ref={chatEndRef} />
         </div>
 
-        <div className="p-2 bg-[#f5f7fa] border-t border-[#cbd3de] flex flex-wrap gap-1">
-          {QUICK_PROMPTS.map((qp) => (
-            <button
-              key={qp}
-              type="button"
-              onClick={() => sendPrompt(qp)}
-              className="erp-btn !py-0.5 !px-2 !text-[10px] text-left"
-            >
-              {qp}
-            </button>
-          ))}
+        <div className="p-2 bg-[#f5f7fa] border-t border-[#cbd3de]">
+          <div className="text-[10px] text-[#64748b] mb-1">Przykłady (lub wpisz dowolne własne pytanie poniżej):</div>
+          <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+            {EXAMPLE_HINTS.slice(0, 4).map((qp) => (
+              <button
+                key={qp}
+                type="button"
+                onClick={() => sendPrompt(qp)}
+                className="erp-btn !py-0.5 !px-2 !text-[10px] text-left"
+              >
+                {qp}
+              </button>
+            ))}
+          </div>
         </div>
 
         <form
@@ -192,40 +447,67 @@ export const AiAssistantPanel: React.FC<Props> = ({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Wpisz polecenie..."
+            placeholder="Zadaj dowolne pytanie o bazę lub wydaj polecenie..."
             className="erp-input flex-1"
           />
           <button type="submit" className="erp-btn-primary">
             <Send className="w-3.5 h-3.5" />
           </button>
         </form>
+
+        {renderLlmModal()}
       </aside>
     );
   }
 
   return (
     <div className="h-full grid grid-cols-1 lg:grid-cols-12 gap-2 min-h-0">
-      <div className="lg:col-span-5 erp-panel flex flex-col overflow-hidden">
-        <div className="erp-panel-header flex items-center gap-1.5">
-          <Bot className="w-4 h-4 text-[#1d467d]" /> Konsola poleceń języka naturalnego (Tekst i Głos)
+      <div className="lg:col-span-6 erp-panel flex flex-col overflow-hidden">
+        <div className="erp-panel-header flex items-center justify-between">
+          <span className="flex items-center gap-1.5">
+            <Bot className="w-4 h-4 text-[#1d467d]" /> Konwersacyjny Asystent ERP ({engineBadgeLabel})
+          </span>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => setShowLlmModal(true)} className="erp-btn !py-0.5 !px-2 !text-[11px]">
+              <Settings2 className="w-3.5 h-3.5 text-[#1d467d]" /> Silnik AI / Klucz API
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setMessages([
+                  {
+                    role: 'assistant',
+                    text: 'Rozpoczęto nową sesję rozmowy. O co chcesz zapytać w bazie firmy?',
+                  },
+                ])
+              }
+              className="erp-btn !py-0.5 !px-2 !text-[11px]"
+            >
+              Wyczyść czat
+            </button>
+          </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
+
+        <div className="flex-1 overflow-y-auto p-3 space-y-2 text-xs bg-white">
           {messages.map((m, idx) => (
             <div
               key={idx}
               className={`p-2.5 rounded-[2px] whitespace-pre-line leading-relaxed border ${
                 m.role === 'user'
-                  ? 'bg-[#e8eff8] border-[#9cb6db] text-[#0d2547] ml-6'
+                  ? 'bg-[#e8eff8] border-[#9cb6db] text-[#0d2547] ml-8'
                   : 'bg-[#f8fafc] border-[#cbd3de] text-[#1e242b] mr-4'
               }`}
             >
               {m.text}
             </div>
           ))}
+          {busy && <div className="text-xs text-[#1d467d]">Analizowanie zapytania...</div>}
+          <div ref={chatEndRef} />
         </div>
+
         <div className="p-2.5 bg-[#f5f7fa] border-t border-[#b8c2cf] space-y-2">
           <div className="flex flex-wrap gap-1">
-            {QUICK_PROMPTS.map((qp) => (
+            {EXAMPLE_HINTS.map((qp) => (
               <button
                 key={qp}
                 type="button"
@@ -250,17 +532,17 @@ export const AiAssistantPanel: React.FC<Props> = ({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Np. Wystaw szkic faktury dla Instal-Tech na 3 szlifierki Makita..."
+              placeholder="Pytaj swobodnie, np. 'Ile kosztuje Zebra?', 'A jaki mamy jej stan?', 'Sparuj przelewy'..."
               className="erp-input flex-1"
             />
             <button type="submit" className="erp-btn-primary">
-              Wykonaj
+              Wyślij
             </button>
           </form>
         </div>
       </div>
 
-      <div className="lg:col-span-7 overflow-y-auto space-y-2 pr-1 text-xs">
+      <div className="lg:col-span-6 overflow-y-auto space-y-2 pr-1 text-xs">
         <div className="erp-panel overflow-hidden">
           <div className="erp-panel-header flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 text-[#784b08]" /> Alerty o anomaliach i dokumenty do zatwierdzenia
@@ -369,6 +651,8 @@ export const AiAssistantPanel: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {renderLlmModal()}
     </div>
   );
 };
