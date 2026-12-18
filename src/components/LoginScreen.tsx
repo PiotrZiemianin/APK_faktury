@@ -178,10 +178,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
 
   return (
     <div className="min-h-screen w-screen bg-[#d6dce4] text-[#1e242b] flex flex-col justify-between">
-      {/* Classic top system strip */}
       <div className="bg-[#1d467d] text-white px-4 py-1.5 text-xs flex items-center justify-between border-b border-[#122e54]">
         <div className="font-semibold">
-          FaktuFlow ERP 2026 — Zintegrowany System Handlowo-Magazynowy i Księgowy (Windows)
+          FaktuFlow ERP 2026 - Zintegrowany System Handlowo-Magazynowy i Księgowy (Windows)
         </div>
         <div className="text-[#d2e0f5]">Grupa 2: Piotr Ziemianin, Bartłomiej Fiedor</div>
       </div>
@@ -189,7 +188,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
       {/* Centered Classic Windows Dialog Box */}
       <div className="flex-1 flex items-center justify-center p-4 overflow-y-auto">
         <div className="w-full max-w-4xl bg-white border border-[#8e9bab] rounded-[3px] shadow-md overflow-hidden">
-          {/* Classic Windows Dialog Titlebar */}
           <div className="bg-gradient-to-r from-[#1d467d] to-[#2b5c9e] text-white px-4 py-2.5 flex items-center justify-between border-b border-[#163763]">
             <div className="flex items-center gap-2.5">
               <div className="w-6 h-6 bg-white text-[#1d467d] rounded-[2px] font-bold text-xs flex items-center justify-center border border-[#cdd7e6]">
@@ -200,12 +198,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
               </span>
             </div>
             <span className="text-[11px] bg-[#153561] px-2 py-0.5 rounded-[2px] border border-[#3a6bb0]">
-              Wersja 1.1 Classic ERP • KSeF 2.0
+              Wersja 1.1 Classic ERP | KSeF 2.0
             </span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12">
-            {/* Left Column: Accounts Directory Table */}
             <div className="lg:col-span-5 bg-[#f3f5f8] p-4 border-b lg:border-b-0 lg:border-r border-[#c5ccd6] flex flex-col justify-between">
               <div>
                 <div className="text-xs font-bold text-[#1e293b] mb-1">
@@ -268,11 +265,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
                 </button>
               </div>
             </div>
-
-            {/* Right Column: Login Form */}
             <div className="lg:col-span-7 p-5 bg-white flex flex-col justify-between">
               <div>
-                {/* Step 1: Company selector */}
                 <div className="mb-4 pb-3 border-b border-[#e1e6ed]">
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-bold text-[#1e293b] flex items-center gap-1.5">
@@ -294,13 +288,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
                   >
                     {companies.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name} (NIP: {c.nip}) — plik: {c.dbFile}
+                        {c.name} (NIP: {c.nip}) - plik: {c.dbFile}
                       </option>
                     ))}
                   </select>
                 </div>
-
-                {/* Classic Folder-Style Mode Tabs */}
                 <div className="flex border-b border-[#b8c2cf] mb-4 gap-1">
                   <button
                     type="button"
@@ -407,7 +399,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
                         disabled={loading}
                         className="erp-btn-primary !px-6 !py-2"
                       >
-                        {loading ? 'Logowanie...' : 'OK — Zaloguj do programu'}
+                        {loading ? 'Logowanie...' : 'OK - Zaloguj do programu'}
                       </button>
                     </div>
                   </form>
@@ -427,7 +419,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
                                 : 'border-[#b8c2cf] bg-white text-[#94a3b8]'
                             }`}
                           >
-                            {pin.length > i ? '●' : ''}
+                            {pin.length > i ? '*' : ''}
                           </div>
                         ))}
                       </div>
@@ -507,21 +499,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
           </div>
         </div>
       </div>
-
-      {/* Bottom status bar */}
       <div className="bg-[#e7ecf2] border-t border-[#b8c2cf] px-4 py-1 text-[11px] text-[#475569] flex items-center justify-between">
         <span>Stan połączenia: Gotowy ({getServerUrl()})</span>
         <span>Baza lokalna SQLite / Obsługa wielostanowiskowa LAN</span>
       </div>
-
-      {/* MODAL: Zapomniałem hasła */}
       {showRecovery && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-lg w-full shadow-lg overflow-hidden">
             <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
-              <span>Odzyskiwanie dostępu do konta („Zapomniałem hasła”)</span>
+              <span>Odzyskiwanie dostępu do konta ("Zapomniałem hasła")</span>
               <button type="button" onClick={() => setShowRecovery(false)} className="cursor-pointer">
-                ✕
+                X
               </button>
             </div>
             <div className="p-4 space-y-3 text-xs">
@@ -637,8 +625,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
           </div>
         </div>
       )}
-
-      {/* MODAL: LAN */}
       {showLanModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">
@@ -681,8 +667,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
           </div>
         </div>
       )}
-
-      {/* MODAL: Nowy podmiot */}
       {showNewCompany && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <form

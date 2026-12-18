@@ -54,8 +54,6 @@
     font-weight: 600;
   }
 }
-
-/* Scale up utility text sizes so nothing is ever tiny or thin */
 .text-xs {
   font-size: 14px !important;
   line-height: 1.42 !important;
@@ -76,8 +74,6 @@
   line-height: 1.35 !important;
   font-weight: 600;
 }
-
-/* Classic Windows ERP Data Grid styling — clearer, slightly larger & bolder */
 .erp-table {
   width: 100%;
   border-collapse: collapse;
@@ -131,8 +127,6 @@
 .erp-table tbody td:last-child {
   border-right: none;
 }
-
-/* Classic Windows Panel & Toolbar */
 .erp-panel {
   background-color: #ffffff;
   border: 1px solid #b4bfce;
@@ -227,8 +221,6 @@
   align-items: center;
   gap: 6px;
 }
-
-/* Muted status badges — clear & legible */
 .erp-badge-ok {
   background-color: #e4f3e9;
   border: 1px solid #96c4a4;
@@ -265,8 +257,6 @@
   font-size: 12.5px;
   font-weight: 700;
 }
-
-/* Classic Windows light scrollbars */
 ::-webkit-scrollbar {
   width: 11px;
   height: 11px;

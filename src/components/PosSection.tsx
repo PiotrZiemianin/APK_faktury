@@ -284,7 +284,6 @@ export const PosSection: React.FC<Props> = ({
 
   return (
     <div className="h-full flex flex-col gap-2">
-      {/* Classic Sub-toolbar */}
       <div className="erp-panel px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 bg-[#f5f7fa]">
         <div className="flex items-center gap-1.5">
           <button
@@ -310,7 +309,7 @@ export const PosSection: React.FC<Props> = ({
             </span>
           )}
           <span>
-            Drukarka fiskalna: <strong className="text-[#1f5932]">Posnet ONLINE</strong> • Terminal:{' '}
+            Drukarka fiskalna: <strong className="text-[#1f5932]">Posnet ONLINE</strong> | Terminal:{' '}
             <strong className="text-[#1f5932]">ECR-EFT Gotowy</strong>
           </span>
         </div>
@@ -318,7 +317,6 @@ export const PosSection: React.FC<Props> = ({
 
       {tab === 'POS' ? (
         <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
-          {/* Left 7 cols: Barcode input + Categories + Product Tiles */}
           <div className="xl:col-span-7 erp-panel flex flex-col min-h-0 overflow-hidden">
             <div className="erp-panel-header flex items-center justify-between">
               <span>Wybór asortymentu i obsługa czytnika kodów EAN</span>
@@ -412,8 +410,6 @@ export const PosSection: React.FC<Props> = ({
               </div>
             </div>
           </div>
-
-          {/* Right 5 cols: Receipt Cart & Payment */}
           <div className="xl:col-span-5 erp-panel flex flex-col min-h-0 overflow-hidden">
             <div className="erp-panel-header flex items-center justify-between">
               <span>Bieżący dokument kasowy</span>
@@ -427,7 +423,6 @@ export const PosSection: React.FC<Props> = ({
             </div>
 
             <div className="p-2.5 flex-1 flex flex-col min-h-0 justify-between">
-              {/* Customer & Loyalty */}
               <div className="space-y-1.5 mb-2">
                 <select
                   value={selectedContractorId || ''}
@@ -442,7 +437,7 @@ export const PosSection: React.FC<Props> = ({
                   <option value="">Klient detaliczny (sprzedaż paragonowa)</option>
                   {data.contractors.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} {c.loyalty_card ? `[${c.loyalty_card} • rabat ${c.discount_percent}%]` : ''}
+                      {c.name} {c.loyalty_card ? `[${c.loyalty_card} | rabat ${c.discount_percent}%]` : ''}
                     </option>
                   ))}
                 </select>
@@ -460,13 +455,11 @@ export const PosSection: React.FC<Props> = ({
                   </button>
                 </div>
               </div>
-
-              {/* Receipt Lines Table */}
               <div className="flex-1 overflow-y-auto border border-[#b8c2cf] bg-white rounded-[2px] my-1">
                 {cart.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-[#64748b] text-xs py-10">
                     <ShoppingCart className="w-7 h-7 mb-1.5 opacity-40" />
-                    Brak pozycji — wybierz towar z listy lub użyj czytnika EAN
+                    Brak pozycji - wybierz towar z listy lub użyj czytnika EAN
                   </div>
                 ) : (
                   <table className="erp-table">
@@ -540,8 +533,6 @@ export const PosSection: React.FC<Props> = ({
                   </table>
                 )}
               </div>
-
-              {/* Totals & Checkout */}
               <div className="space-y-2 pt-2">
                 <div className="grid grid-cols-4 gap-1">
                   {(
@@ -721,7 +712,7 @@ export const PosSection: React.FC<Props> = ({
           <div className="flex-[2] min-h-0 erp-panel flex flex-col overflow-hidden">
             <div className="erp-panel-header flex flex-wrap items-center justify-between gap-2">
               <span>
-                Podgląd pozycji dokumentu: {selectedDoc ? `${selectedDoc.doc_number} (${selectedDoc.contractor_name})` : '—'}
+                Podgląd pozycji dokumentu: {selectedDoc ? `${selectedDoc.doc_number} (${selectedDoc.contractor_name})` : '-'}
               </span>
               {selectedDoc && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -785,8 +776,8 @@ export const PosSection: React.FC<Props> = ({
               {selectedDoc ? (
                 <div>
                   <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-[#e1e6ed] text-xs text-[#475569]">
-                    Wystawił: <strong>{selectedDoc.cashier_name}</strong> • Forma płatności:{' '}
-                    <strong>{selectedDoc.payment_method}</strong> • Uwagi: {selectedDoc.notes || 'brak'}
+                    Wystawił: <strong>{selectedDoc.cashier_name}</strong> | Forma płatności:{' '}
+                    <strong>{selectedDoc.payment_method}</strong> | Uwagi: {selectedDoc.notes || 'brak'}
                   </div>
                   <table className="erp-table">
                     <thead>
@@ -823,8 +814,6 @@ export const PosSection: React.FC<Props> = ({
           </div>
         </div>
       )}
-
-      {/* MODAL: Stany w oddziałach */}
       {branchPreviewProd && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">
@@ -870,13 +859,11 @@ export const PosSection: React.FC<Props> = ({
           </div>
         </div>
       )}
-
-      {/* MODAL: Terminal płatniczy ECR-EFT / Gotówka */}
       {showTerminalModal && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">
             <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold">
-              Rozliczenie transakcji POS — Do zapłaty: {totals.gross.toFixed(2)} PLN
+              Rozliczenie transakcji POS - Do zapłaty: {totals.gross.toFixed(2)} PLN
             </div>
             <div className="p-4 space-y-3 text-xs">
               {terminalStep === 'SELECT' && (
@@ -956,15 +943,13 @@ export const PosSection: React.FC<Props> = ({
               {terminalStep === 'DONE' && (
                 <div className="py-6 text-center space-y-2 text-[#1f5932]">
                   <CheckCircle2 className="w-10 h-10 mx-auto" />
-                  <div className="font-bold">Płatność zatwierdzona • Wydruk fiskalny zakończony</div>
+                  <div className="font-bold">Płatność zatwierdzona | Wydruk fiskalny zakończony</div>
                 </div>
               )}
             </div>
           </div>
         </div>
       )}
-
-      {/* MODAL: PIN Kierownika */}
       {showManagerPinModal && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form

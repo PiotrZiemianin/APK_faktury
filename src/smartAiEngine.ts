@@ -87,7 +87,6 @@ export function normPl(str: string): string {
 function stemToken(word: string): string {
   const w = normPl(word).replace(/[^a-z0-9-]/g, '');
   if (w.length <= 4) return w;
-  // Strip common Polish inflection endings so "wiertarek", "wiertarki", "wiertarkę" -> "wiertar"
   return w
     .replace(/(ami|ach|om|ow|ie|em|ej|ego|emu|ych|ymi|ka|ki|ke|ko|ku|ce|ek|ow|iu|ia|ie|y|a|e|i|u|o)$/, '')
     .slice(0, 8);
@@ -175,8 +174,6 @@ function findMatchingDocument(query: string, docs: SalesDocument[]): SalesDocume
   const qUpper = query.toUpperCase();
   const exact = docs.find((d) => qUpper.includes(d.doc_number.toUpperCase()));
   if (exact) return exact;
-
-  // Match partial e.g. "fakturę 001" or "fkor" or "zk 015"
   const numMatch = query.match(/\b(0\d{2,3}|\d{3,4})\b/);
   if (numMatch) {
     const found = docs.find((d) => d.doc_number.endsWith(numMatch[1]));
@@ -186,7 +183,6 @@ function findMatchingDocument(query: string, docs: SalesDocument[]): SalesDocume
 }
 
 function parseMultiLineItems(query: string, products: Product[], fallbackProduct: Product | null) {
-  // Splits by " i ", " oraz ", "," to allow e.g. "3 wiertarki Bosch i 5 pian Soudal"
   const segments = query.split(/\s+(?:i|oraz|\+)\s+|,/i);
   const items: { product: Product; qty: number }[] = [];
 
@@ -247,7 +243,7 @@ function recoverContextFromHistory(ctx: SmartAiContext) {
 }
 
 /**
- * Główny lokalny silnik NLU i analityki ERP — odpowiada swobodnie na pytania o bazę,
+ * Główny lokalny silnik NLU i analityki ERP - odpowiada swobodnie na pytania o bazę,
  * liczy marże/VAT, pamięta kontekst rozmowy i wykonuje operacje (szkice, parowanie, KSeF, MM).
  */
 export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartAiResult {
@@ -256,8 +252,6 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
   const isOperational = ctx.userRole === 'CASHIER' || ctx.userRole === 'WAREHOUSE';
   const isReadOnly = ctx.userRole === 'ACCOUNTANT';
   const memory = recoverContextFromHistory(ctx);
-
-  // 0. Greeting / Capabilities / Who are you
   if (
     /^(czesc|hej|witaj|witam|dzien dobry|siema|halo|pomoc|help|co potrafisz|kim jestes|jak dzialasz)\b/.test(q) &&
     q.split(/\s+/).length <= 5
@@ -266,15 +260,13 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
       reply:
         `Dzień dobry, **${ctx.userName}**! Pracuję na żywych danych podmiotu **${ctx.companyName}**.\n\n` +
         `Możesz pytać mnie własnymi słowami o dowolne dane z systemu, np.:\n` +
-        `• **Towary i stany:** *"Ile mamy szlifierek Makita i w których oddziałach?"*, *"Jaka jest cena i marża na wiertarce?"*, *"Czego brakuje na sklepie?"*\n` +
-        `• **Kontrahenci:** *"Jakie zadłużenie i rabat ma Budimex?"*, *"Ile punktów lojalnościowych ma Malinowski?"*\n` +
-        `• **Dokumenty z wieloma pozycjami:** *"Zrób szkic faktury dla Instal-Tech na 3 szlifierki i 5 pian Soudal"*, *"Wystaw proformę dla Budimexu na 2 czytniki Zebra"*\n` +
-        `• **Finanse, KSeF i kalkulacje:** *"Kto zalega z płatnościami?"*, *"Sparuj przelewy bankowe"*, *"Policz brutto i marżę: zakup 200 netto, sprzedaż 290 netto"*\n` +
-        `• **E-commerce i Magazyn:** *"Napisz opis internetowy dla kasku 3M"*, *"Przesuń 4 sztuki Makita z magazynu na sklep"*`,
+        `- **Towary i stany:** *"Ile mamy szlifierek Makita i w których oddziałach?"*, *"Jaka jest cena i marża na wiertarce?"*, *"Czego brakuje na sklepie?"*\n` +
+        `- **Kontrahenci:** *"Jakie zadłużenie i rabat ma Budimex?"*, *"Ile punktów lojalnościowych ma Malinowski?"*\n` +
+        `- **Dokumenty z wieloma pozycjami:** *"Zrób szkic faktury dla Instal-Tech na 3 szlifierki i 5 pian Soudal"*, *"Wystaw proformę dla Budimexu na 2 czytniki Zebra"*\n` +
+        `- **Finanse, KSeF i kalkulacje:** *"Kto zalega z płatnościami?"*, *"Sparuj przelewy bankowe"*, *"Policz brutto i marżę: zakup 200 netto, sprzedaż 290 netto"*\n` +
+        `- **E-commerce i Magazyn:** *"Napisz opis internetowy dla kasku 3M"*, *"Przesuń 4 sztuki Makita z magazynu na sklep"*`,
     };
   }
-
-  // 1. Built-in Trade / VAT / Margin Math Calculator
   if (
     (q.includes('policz') || q.includes('oblicz') || q.includes('ile to') || q.includes('kalkulator')) &&
     /\d/.test(q)
@@ -288,10 +280,10 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
       const markup = buy > 0 ? (profit / buy) * 100 : 0;
       return {
         reply:
-          `**Kalkulacja handlowa (zakup ${buy.toFixed(2)} zł netto → sprzedaż ${sell.toFixed(2)} zł netto):**\n` +
-          `• Zysk jednostkowy netto: **${profit.toFixed(2)} zł**\n` +
-          `• Marża handlowa: **${margin.toFixed(2)}%** | Narzut: **${markup.toFixed(2)}%**\n` +
-          `• Cena sprzedaży brutto (23% VAT): **${(sell * 1.23).toFixed(2)} zł**`,
+          `**Kalkulacja handlowa (zakup ${buy.toFixed(2)} zł netto -> sprzedaż ${sell.toFixed(2)} zł netto):**\n` +
+          `- Zysk jednostkowy netto: **${profit.toFixed(2)} zł**\n` +
+          `- Marża handlowa: **${margin.toFixed(2)}%** | Narzut: **${markup.toFixed(2)}%**\n` +
+          `- Cena sprzedaży brutto (23% VAT): **${(sell * 1.23).toFixed(2)} zł**`,
       };
     }
     if (nums.length >= 1 && (q.includes('brutto') || q.includes('netto') || q.includes('vat'))) {
@@ -301,18 +293,16 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
         const net = amount / (1 + rate / 100);
         const vat = amount - net;
         return {
-          reply: `Dla kwoty **${amount.toFixed(2)} zł brutto** (stawka VAT ${rate}%):\n• Netto: **${net.toFixed(2)} zł**\n• Kwota VAT: **${vat.toFixed(2)} zł**`,
+          reply: `Dla kwoty **${amount.toFixed(2)} zł brutto** (stawka VAT ${rate}%):\n- Netto: **${net.toFixed(2)} zł**\n- Kwota VAT: **${vat.toFixed(2)} zł**`,
         };
       }
       const vat = amount * (rate / 100);
       const gross = amount + vat;
       return {
-        reply: `Dla kwoty **${amount.toFixed(2)} zł netto** (stawka VAT ${rate}%):\n• Kwota VAT: **${vat.toFixed(2)} zł**\n• Brutto: **${gross.toFixed(2)} zł**`,
+        reply: `Dla kwoty **${amount.toFixed(2)} zł netto** (stawka VAT ${rate}%):\n- Kwota VAT: **${vat.toFixed(2)} zł**\n- Brutto: **${gross.toFixed(2)} zł**`,
       };
     }
   }
-
-  // 2. Direct Navigation Commands
   const isNavVerb =
     /^(otworz|przejdz|wlacz|pokaz modul|pokaz zakladke|idz do|uruchom)\b/.test(q) && q.split(/\s+/).length <= 6;
   if (isNavVerb) {
@@ -332,8 +322,6 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
       }
     }
   }
-
-  // 3. Action: Automatic Bank Transfer Pairing via AI command
   if (
     (q.includes('sparuj') || q.includes('rozlicz przelew') || q.includes('polacz przelew')) &&
     (q.includes('przelew') || q.includes('bank') || q.includes('faktur'))
@@ -347,8 +335,6 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
       action: { type: 'AUTO_PAIR_BANK' },
     };
   }
-
-  // 4. Action: Flush KSeF Offline Queue or Convert Incoming KSeF to PZ
   if (
     (q.includes('wyslij') || q.includes('wypchnij') || q.includes('opróżnij') || q.includes('oproznij')) &&
     q.includes('ksef')
@@ -380,8 +366,6 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
       action: { type: 'IMPORT_KSEF_PZ', payload: { id: pendingInc.id } },
     };
   }
-
-  // 5. Action: Warehouse Inter-branch Transfer (MM) via natural language
   if ((q.includes('przesun') || q.includes('przerzuc') || q.includes('przenies')) && (q.includes('magazyn') || q.includes('sklep') || q.includes('galeri'))) {
     if (isReadOnly) return { reply: 'Rola Księgowość nie może wystawiać dokumentów magazynowych MM.' };
     const prod = findMatchingProducts(raw, ctx.products)[0] || memory.lastProduct;
@@ -394,7 +378,7 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
     const sourceBranch = toMain ? 'Magazyn Centralny' : 'Sklep Główny';
     const targetBranch = toMain ? 'Sklep Główny' : 'Magazyn Centralny';
     return {
-      reply: `Wystawiam dokument przesunięcia międzymagazynowego **MM**: **${prod.name}** × ${qty} ${prod.unit} (${sourceBranch} → ${targetBranch}).`,
+      reply: `Wystawiam dokument przesunięcia międzymagazynowego **MM**: **${prod.name}** × ${qty} ${prod.unit} (${sourceBranch} -> ${targetBranch}).`,
       navigateTo: 'warehouse',
       action: {
         type: 'CREATE_MM_TRANSFER',
@@ -409,8 +393,6 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
       },
     };
   }
-
-  // 6. Action: Generate E-Commerce Product Description via Chat
   if (
     (q.includes('opis') || q.includes('allegro') || q.includes('sklepu internetowego') || q.includes('e-commerce')) &&
     (q.includes('napisz') || q.includes('wygeneruj') || q.includes('stworz') || q.includes('zrob') || q.includes('dla'))
@@ -424,8 +406,6 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
       action: { type: 'UPDATE_PRODUCT_DESC', payload: { productId: prod.id } },
     };
   }
-
-  // 7. Action: Multi-Item Invoice / Proforma / Order Draft Creation (ALWAYS SZKIC_AI requiring human approval!)
   const isCreateDocIntent =
     (q.includes('wystaw') ||
       q.includes('szkic') ||
@@ -438,7 +418,7 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
 
   if (isCreateDocIntent) {
     if (isReadOnly) {
-      return { reply: 'Twoja rola (Księgowość) posiada dostęp wyłącznie do podglądu i eksportu — nie można tworzyć szkiców sprzedaży.' };
+      return { reply: 'Twoja rola (Księgowość) posiada dostęp wyłącznie do podglądu i eksportu - nie można tworzyć szkiców sprzedaży.' };
     }
 
     const contractor = findMatchingContractor(raw, ctx.contractors) || memory.lastContractor || ctx.contractors[0];
@@ -467,14 +447,14 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
     }));
 
     const summaryLines = lineItems
-      .map((li) => `• **${li.product.name}** × ${li.qty} ${li.product.unit} (${li.product.sale_price_gross.toFixed(2)} zł brutto/szt.)`)
+      .map((li) => `- **${li.product.name}** × ${li.qty} ${li.product.unit} (${li.product.sale_price_gross.toFixed(2)} zł brutto/szt.)`)
       .join('\n');
 
     return {
       reply:
         `Przygotowuję szkic dokumentu **${docLabel}** dla kontrahenta **${contractor.name}**${contractor.nip ? ` (NIP: ${contractor.nip})` : ''}:\n` +
         `${summaryLines}\n\n` +
-        `Dokument otrzyma status **SZKIC_AI** — zgodnie z wymogami bezpieczeństwa musisz go osobiście zatwierdzić na liście przed wysyłką do KSeF.`,
+        `Dokument otrzyma status **SZKIC_AI** - zgodnie z wymogami bezpieczeństwa musisz go osobiście zatwierdzić na liście przed wysyłką do KSeF.`,
       navigateTo: docType === 'ZK' ? 'sales' : 'invoicing',
       action: {
         type: 'CREATE_DRAFT',
@@ -487,30 +467,26 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
           payment_method: 'Przelew 14 dni',
           payment_status: 'UNPAID',
           is_ai_draft: true,
-          notes: `Szkic AI z polecenia: "${raw}" — WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA`,
+          notes: `Szkic AI z polecenia: "${raw}" - WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA`,
           items: mappedItems,
         },
       },
     };
   }
-
-  // 8. Query: Specific Document Lookup (e.g. "Pokaż FV/2026/12/001", "Jaki status ma faktura 003?")
   const matchedDoc = findMatchingDocument(raw, ctx.documents);
   if (matchedDoc) {
     const itemsDesc = matchedDoc.items.map((i) => `${i.name} (${i.qty} ${i.unit || 'szt.'})`).join(', ');
     return {
       reply:
         `**Dokument ${matchedDoc.doc_number}** (${matchedDoc.doc_type}):\n` +
-        `• Kontrahent: **${matchedDoc.contractor_name}** ${matchedDoc.contractor_nip ? `(NIP: ${matchedDoc.contractor_nip})` : ''}\n` +
-        `• Data wystawienia: ${matchedDoc.issue_date} | Termin płatności: ${matchedDoc.due_date}\n` +
-        `• Kwota netto: ${matchedDoc.total_net.toFixed(2)} zł | Brutto: **${matchedDoc.total_gross.toFixed(2)} zł**\n` +
-        `• Płatność: **${matchedDoc.payment_status === 'PAID' ? 'OPŁACONY' : 'NIEOPŁACONY'}** (${matchedDoc.payment_method})\n` +
-        `• Status zatwierdzenia: **${matchedDoc.status}** | KSeF: **${matchedDoc.ksef_number || matchedDoc.ksef_status}**\n` +
-        `• Pozycje: ${itemsDesc}`,
+        `- Kontrahent: **${matchedDoc.contractor_name}** ${matchedDoc.contractor_nip ? `(NIP: ${matchedDoc.contractor_nip})` : ''}\n` +
+        `- Data wystawienia: ${matchedDoc.issue_date} | Termin płatności: ${matchedDoc.due_date}\n` +
+        `- Kwota netto: ${matchedDoc.total_net.toFixed(2)} zł | Brutto: **${matchedDoc.total_gross.toFixed(2)} zł**\n` +
+        `- Płatność: **${matchedDoc.payment_status === 'PAID' ? 'OPŁACONY' : 'NIEOPŁACONY'}** (${matchedDoc.payment_method})\n` +
+        `- Status zatwierdzenia: **${matchedDoc.status}** | KSeF: **${matchedDoc.ksef_number || matchedDoc.ksef_status}**\n` +
+        `- Pozycje: ${itemsDesc}`,
     };
   }
-
-  // 9. Query: Specific Contractor Lookup (e.g. "Co kupował Budimex?", "Jaki rabat i saldo ma Instal-Tech?", "Punkty Malinowskiego")
   const matchedContractor = findMatchingContractor(raw, ctx.contractors);
   if (
     matchedContractor &&
@@ -538,15 +514,13 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
     return {
       reply:
         `**Kartoteka kontrahenta: ${matchedContractor.name}** (${matchedContractor.type})\n` +
-        `• NIP: ${matchedContractor.nip || 'Klient detaliczny'} | Adres: ${matchedContractor.address}, ${matchedContractor.city}\n` +
-        `• Stały rabat indywidualny: **${matchedContractor.discount_percent}%**\n` +
-        `• Program lojalnościowy: **${matchedContractor.loyalty_points} pkt** (${matchedContractor.loyalty_tier} ${matchedContractor.loyalty_card ? `• karta ${matchedContractor.loyalty_card}` : ''})\n` +
-        `• Wykorzystany kredyt kupiecki: **${matchedContractor.current_balance.toFixed(2)} zł** z limitu **${matchedContractor.credit_limit.toFixed(2)} zł**\n` +
-        `• Historia w systemie: **${cDocs.length} dok.** na łączną kwotę **${totalSpent.toFixed(2)} zł brutto** (nierozliczone: ${unpaidDocs.length})`,
+        `- NIP: ${matchedContractor.nip || 'Klient detaliczny'} | Adres: ${matchedContractor.address}, ${matchedContractor.city}\n` +
+        `- Stały rabat indywidualny: **${matchedContractor.discount_percent}%**\n` +
+        `- Program lojalnościowy: **${matchedContractor.loyalty_points} pkt** (${matchedContractor.loyalty_tier} ${matchedContractor.loyalty_card ? `- karta ${matchedContractor.loyalty_card}` : ''})\n` +
+        `- Wykorzystany kredyt kupiecki: **${matchedContractor.current_balance.toFixed(2)} zł** z limitu **${matchedContractor.credit_limit.toFixed(2)} zł**\n` +
+        `- Historia w systemie: **${cDocs.length} dok.** na łączną kwotę **${totalSpent.toFixed(2)} zł brutto** (nierozliczone: ${unpaidDocs.length})`,
     };
   }
-
-  // 10. Query: Specific Product(s) Lookup + Pronoun Follow-up ("A jaka jest jej cena?", "Ile mamy szlifierek?")
   const matchedProds = findMatchingProducts(raw, ctx.products);
   const usesFollowUpPronoun = /\b(jej|jego|tego|ten|ta|tym|niej|niego)\b/.test(q);
   const targetProducts =
@@ -569,15 +543,13 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
         : `Zakup: ${(p.purchase_price_net ?? 0).toFixed(2)} zł netto | Sprzedaż: **${p.sale_price_net.toFixed(2)} zł netto / ${p.sale_price_gross.toFixed(2)} zł brutto** (Marża: **${p.margin_percent ?? (((p.sale_price_net - (p.purchase_price_net ?? 0)) / p.sale_price_net) * 100).toFixed(1)}%**)`;
       return (
         `**${p.name}** (SKU: \`${p.sku}\`, EAN: \`${p.ean}\`)\n` +
-        `• ${priceInfo}\n` +
-        `• Stany: Łącznie **${totalStock} ${p.unit}** (Sklep Główny: **${p.stock_main}**, Magazyn Centralny: **${p.stock_warehouse}**, Galeria: **${p.stock_gallery}**, próg min.: ${p.min_stock})\n` +
-        `• Partia: ${p.batch_no || 'brak'} ${p.expiry_date ? `| Ważność: ${p.expiry_date}` : ''} | Ostatnia sprzedaż: ${p.last_sold_at || 'brak'}`
+        `- ${priceInfo}\n` +
+        `- Stany: Łącznie **${totalStock} ${p.unit}** (Sklep Główny: **${p.stock_main}**, Magazyn Centralny: **${p.stock_warehouse}**, Galeria: **${p.stock_gallery}**, próg min.: ${p.min_stock})\n` +
+        `- Partia: ${p.batch_no || 'brak'} ${p.expiry_date ? `| Ważność: ${p.expiry_date}` : ''} | Ostatnia sprzedaż: ${p.last_sold_at || 'brak'}`
       );
     });
     return { reply: lines.join('\n\n') };
   }
-
-  // 11. Query: Low Stock / Shortages / Weekend Forecast
   if (
     q.includes('brakuje') ||
     q.includes('braki') ||
@@ -596,29 +568,25 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
     const list = low
       .map(
         (p) =>
-          `• **${p.name}** (${p.sku}): na sklepie **${p.stock_main} ${p.unit}** (min. ${p.min_stock}), w magazynie centralnym: ${p.stock_warehouse} → sugerowane zamówienie u dostawcy: **+${Math.max(15, p.min_stock * 3 - p.stock_warehouse)} ${p.unit}**`
+          `- **${p.name}** (${p.sku}): na sklepie **${p.stock_main} ${p.unit}** (min. ${p.min_stock}), w magazynie centralnym: ${p.stock_warehouse} -> sugerowane zamówienie u dostawcy: **+${Math.max(15, p.min_stock * 3 - p.stock_warehouse)} ${p.unit}**`
       )
       .join('\n');
     return {
       reply: `**Braki magazynowe i prognoza zatowarowania (${low.length} poz. poniżej minimum na sklepie):**\n${list}`,
     };
   }
-
-  // 12. Query: Dead Stock / Slow-Moving / Expiry Dates
   if (q.includes('zalegaj') || q.includes('nie schodz') || q.includes('wolno') || q.includes('rotacj') || q.includes('waznosc') || q.includes('termin')) {
     const slow = ctx.products.filter((p) => p.category !== 'Usługi' && p.last_sold_at && p.last_sold_at < '2026-11-01');
     const expiring = ctx.products.filter((p) => p.expiry_date && p.expiry_date <= '2027-03-01');
     return {
       reply:
         `**Analiza towarów zalegających i terminów ważności:**\n` +
-        `• Towary nierotujące (>40 dni bez sprzedaży): **${slow.length}**\n` +
-        slow.map((p) => `  – **${p.name}** (${p.sku}): ostatnia sprzedaż ${p.last_sold_at}, zapas ${p.stock_main + p.stock_warehouse} ${p.unit} (zalecana przecena -12%)`).join('\n') +
-        `\n• Partie z krótkim terminem ważności:\n` +
-        (expiring.map((p) => `  – **${p.name}** (partia ${p.batch_no}): ważna do **${p.expiry_date}**`).join('\n') || '  – Brak zagrożonych partii.'),
+        `- Towary nierotujące (>40 dni bez sprzedaży): **${slow.length}**\n` +
+        slow.map((p) => `  - **${p.name}** (${p.sku}): ostatnia sprzedaż ${p.last_sold_at}, zapas ${p.stock_main + p.stock_warehouse} ${p.unit} (zalecana przecena -12%)`).join('\n') +
+        `\n- Partie z krótkim terminem ważności:\n` +
+        (expiring.map((p) => `  - **${p.name}** (partia ${p.batch_no}): ważna do **${p.expiry_date}**`).join('\n') || '  - Brak zagrożonych partii.'),
     };
   }
-
-  // 13. Query: Overdue Invoices / Debtors / Unmatched Bank Transfers
   if (
     q.includes('przetermin') ||
     q.includes('zalega') ||
@@ -638,16 +606,14 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
     return {
       reply:
         `**Stan rozrachunków, płatności i alertów operacyjnych:**\n` +
-        `• Wszystkie nieopłacone faktury: **${unpaid.length}** na kwotę **${unpaid.reduce((s, d) => s + d.total_gross, 0).toFixed(2)} zł**\n` +
-        `• W tym **przeterminowane**: **${overdue.length}** (${overdue.map((d) => `${d.doc_number} — ${d.contractor_name}: **${d.total_gross.toFixed(2)} zł**, termin ${d.due_date}`).join('; ') || 'brak'})\n` +
+        `- Wszystkie nieopłacone faktury: **${unpaid.length}** na kwotę **${unpaid.reduce((s, d) => s + d.total_gross, 0).toFixed(2)} zł**\n` +
+        `- W tym **przeterminowane**: **${overdue.length}** (${overdue.map((d) => `${d.doc_number} - ${d.contractor_name}: **${d.total_gross.toFixed(2)} zł**, termin ${d.due_date}`).join('; ') || 'brak'})\n` +
         (!isOperational
-          ? `• Niesparowane przelewy przychodzące na wyciągu bankowym: **${unmatchedBank.length}** (napisz *"Sparuj przelewy z fakturami"*, aby rozliczyć je automatycznie)\n`
+          ? `- Niesparowane przelewy przychodzące na wyciągu bankowym: **${unmatchedBank.length}** (napisz *"Sparuj przelewy z fakturami"*, aby rozliczyć je automatycznie)\n`
           : '') +
-        `• Dokumenty oczekujące na zatwierdzenie człowieka (Szkice AI / Korekty): **${pendingDocs.length}**`,
+        `- Dokumenty oczekujące na zatwierdzenie człowieka (Szkice AI / Korekty): **${pendingDocs.length}**`,
     };
   }
-
-  // 14. Query: Sales Turnover, Profit, Margin, Best Cashier, Best Products
   if (
     q.includes('obrot') ||
     q.includes('sprzedaz') ||
@@ -680,9 +646,9 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
       return {
         reply:
           `**Podsumowanie sprzedaży (widok operacyjny):**\n` +
-          `• Liczba zatwierdzonych dokumentów sprzedaży: **${approved.length}**\n` +
-          `• Łączny obrót brutto: **${revGross.toFixed(2)} zł** (netto: ${revNet.toFixed(2)} zł)\n` +
-          `• Wyniki operatorów: ${topCashiers}\n` +
+          `- Liczba zatwierdzonych dokumentów sprzedaży: **${approved.length}**\n` +
+          `- Łączny obrót brutto: **${revGross.toFixed(2)} zł** (netto: ${revNet.toFixed(2)} zł)\n` +
+          `- Wyniki operatorów: ${topCashiers}\n` +
           `*(Informacje o kosztach zakupu, marży i zysku netto firmy są zastrzeżone dla Kierownika i Właściciela).*`,
       };
     }
@@ -701,14 +667,12 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
     return {
       reply:
         `**Raport finansowo-sprzedażowy na zawołanie (${ctx.companyName}):**\n` +
-        `• Zatwierdzone dokumenty sprzedaży: **${approved.length}**\n` +
-        `• Przychód netto: **${revNet.toFixed(2)} zł** | Brutto: **${revGross.toFixed(2)} zł**\n` +
-        `• Szacowany zysk netto (marża kwotowa): **${profit.toFixed(2)} zł** (średnia marża: **${marginPct.toFixed(1)}%**)\n` +
-        `• Ranking sprzedaży wg operatorów: ${topCashiers}`,
+        `- Zatwierdzone dokumenty sprzedaży: **${approved.length}**\n` +
+        `- Przychód netto: **${revNet.toFixed(2)} zł** | Brutto: **${revGross.toFixed(2)} zł**\n` +
+        `- Szacowany zysk netto (marża kwotowa): **${profit.toFixed(2)} zł** (średnia marża: **${marginPct.toFixed(1)}%**)\n` +
+        `- Ranking sprzedaży wg operatorów: ${topCashiers}`,
     };
   }
-
-  // 15. Query: KSeF Status / QR Codes / Offline24 explanation
   if (q.includes('ksef') || q.includes('upo') || q.includes('qr') || q.includes('offline')) {
     const sent = ctx.documents.filter((d) => d.ksef_status === 'SENT').length;
     const queued = ctx.documents.filter((d) => d.ksef_status === 'OFFLINE_QUEUE').length;
@@ -716,25 +680,21 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
     return {
       reply:
         `**Status integracji z Krajowym Systemem e-Faktur (KSeF 2.0):**\n` +
-        `• Tryb pracy bramki: **${ctx.offlineMode ? 'TRYB AWARYJNY OFFLINE24 (2 kody QR: OFFLINE + CERTYFIKAT)' : 'ONLINE (1 kod QR weryfikacyjny z numerem KSeF)'}**\n` +
-        `• Faktury zarejestrowane z UPO: **${sent}**\n` +
-        `• Faktury oczekujące w kolejce Offline24: **${queued}**\n` +
-        `• Faktury zakupowe z KSeF gotowe do przyjęcia jako dokument PZ: **${incPending}**`,
+        `- Tryb pracy bramki: **${ctx.offlineMode ? 'TRYB AWARYJNY OFFLINE24 (2 kody QR: OFFLINE + CERTYFIKAT)' : 'ONLINE (1 kod QR weryfikacyjny z numerem KSeF)'}**\n` +
+        `- Faktury zarejestrowane z UPO: **${sent}**\n` +
+        `- Faktury oczekujące w kolejce Offline24: **${queued}**\n` +
+        `- Faktury zakupowe z KSeF gotowe do przyjęcia jako dokument PZ: **${incPending}**`,
     };
   }
-
-  // 16. Query: Permissions / Shortcuts / How-to questions
   if (q.includes('uprawnien') || q.includes('rola') || q.includes('skrot') || q.includes('klawisz') || q.includes('jak ')) {
     return {
       reply:
         `**Informacja systemowa dla operatora ${ctx.userName}:**\n` +
-        `• Twoja aktywna rola: **${ROLE_LABELS[ctx.userRole]}**\n` +
-        `• Skróty klawiszowe ERP: **F1** Kasa POS, **F2** Sprzedaż, **F3** Magazyn, **F4** KSeF, **F6** Kontrahenci, **F7** Finanse, **F8** Raporty JPK, **Insert** Nowy dokument/kartoteka, **F5** Odśwież, **F9** Panel AI, **Esc** Zamknij okno.\n` +
-        `• Aby wystawić dokument przez AI, napisz np.: *"Wystaw szkic faktury dla Budimex na 2 wiertarki i 5 rękawic"*.`,
+        `- Twoja aktywna rola: **${ROLE_LABELS[ctx.userRole]}**\n` +
+        `- Skróty klawiszowe ERP: **F1** Kasa POS, **F2** Sprzedaż, **F3** Magazyn, **F4** KSeF, **F6** Kontrahenci, **F7** Finanse, **F8** Raporty JPK, **Insert** Nowy dokument/kartoteka, **F5** Odśwież, **F9** Panel AI, **Esc** Zamknij okno.\n` +
+        `- Aby wystawić dokument przez AI, napisz np.: *"Wystaw szkic faktury dla Budimex na 2 wiertarki i 5 rękawic"*.`,
     };
   }
-
-  // 17. Intelligent Contextual Fallback (lists matching entities or full live snapshot instead of canned message!)
   const allTotalGross = ctx.documents
     .filter((d) => d.status === 'APPROVED')
     .reduce((s, d) => s + d.total_gross, 0)
@@ -743,9 +703,9 @@ export function processSmartLocalAi(prompt: string, ctx: SmartAiContext): SmartA
   return {
     reply:
       `Nie znalazłem dokładnego dopasowania dla zapytania *"${raw}"*, ale sprawdziłem bieżący stan bazy **${ctx.companyName}**:\n` +
-      `• Kartoteka towarowa: **${ctx.products.length} pozycji SKU** (np. ${ctx.products.slice(0, 3).map((p) => p.sku).join(', ')})\n` +
-      `• Kontrahenci: **${ctx.contractors.length}** (${ctx.contractors.slice(0, 3).map((c) => c.name.split(' ')[0]).join(', ')})\n` +
-      `• Dokumenty sprzedaży: **${ctx.documents.length}** (obrót zatwierdzony: **${allTotalGross} zł brutto**)\n\n` +
+      `- Kartoteka towarowa: **${ctx.products.length} pozycji SKU** (np. ${ctx.products.slice(0, 3).map((p) => p.sku).join(', ')})\n` +
+      `- Kontrahenci: **${ctx.contractors.length}** (${ctx.contractors.slice(0, 3).map((c) => c.name.split(' ')[0]).join(', ')})\n` +
+      `- Dokumenty sprzedaży: **${ctx.documents.length}** (obrót zatwierdzony: **${allTotalGross} zł brutto**)\n\n` +
       `Spróbuj zapytać np. o konkretny towar (*"Ile kosztuje Makita?"*), klienta (*"Jakie saldo ma Budimex?"*), kalkulację (*"Policz marżę: zakup 150, sprzedaż 220"*) lub polecenie (*"Przesuń 3 sztuki Zebra z magazynu na sklep"*).`,
   };
 }
@@ -760,8 +720,6 @@ export async function callExternalLlmWithErpContext(
   llm: LlmConfig
 ): Promise<SmartAiResult> {
   const isOperational = ctx.userRole === 'CASHIER' || ctx.userRole === 'WAREHOUSE';
-
-  // First check if local engine detected an executable database action (draft creation, pairing, MM, KSeF flush)
   const localCheck = processSmartLocalAi(prompt, ctx);
 
   const productsSummary = ctx.products
@@ -792,14 +750,14 @@ export async function callExternalLlmWithErpContext(
     `Jesteś wbudowanym Asystentem AI w polskim programie handlowo-magazynowym ERP "FaktuFlow" (styl Subiekt/Optima).\n` +
     `Podmiot: ${ctx.companyName} (NIP: ${ctx.companyNip}). Zalogowany operator: ${ctx.userName}, rola: ${ROLE_LABELS[ctx.userRole]}.\n` +
     (isOperational
-      ? `WAŻNE: Operator ma rolę operacyjną — NIE podawaj cen zakupu ani zysków/marż firmy.\n`
+      ? `WAŻNE: Operator ma rolę operacyjną - NIE podawaj cen zakupu ani zysków/marż firmy.\n`
       : '') +
     `Odpowiadaj zwięźle, konkretnie, po polsku, korzystając z aktualnych danych z bazy SQLite poniżej:\n\n` +
     `--- ASORTYMENT ---\n${productsSummary}\n\n` +
     `--- KONTRAHENCI ---\n${contractorsSummary}\n\n` +
     `--- DOKUMENTY ---\n${docsSummary}\n` +
     (localCheck.action
-      ? `\nUWAGA SYSTEMOWA: System FaktuFlow wykonał już w tle akcję "${localCheck.action.type}" dla tego polecenia — potwierdź to krótko użytkownikowi i przypomnij, że szkice wymagają zatwierdzenia przez człowieka.`
+      ? `\nUWAGA SYSTEMOWA: System FaktuFlow wykonał już w tle akcję "${localCheck.action.type}" dla tego polecenia - potwierdź to krótko użytkownikowi i przypomnij, że szkice wymagają zatwierdzenia przez człowieka.`
       : '');
 
   const recentMsgs = (ctx.history || []).slice(-6);

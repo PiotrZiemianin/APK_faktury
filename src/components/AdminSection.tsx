@@ -43,7 +43,6 @@ export const AdminSection: React.FC<Props> = ({ data, user, onRefresh, notify })
 
   return (
     <div className="h-full flex flex-col gap-2">
-      {/* Classic Sub-toolbar */}
       <div className="erp-panel px-3 py-1.5 bg-[#f5f7fa] flex flex-wrap items-center gap-1.5">
         <button
           type="button"
@@ -125,7 +124,7 @@ export const AdminSection: React.FC<Props> = ({ data, user, onRefresh, notify })
                       <td className="font-mono">{u.login}</td>
                       <td>{ROLE_LABELS[u.role]}</td>
                       <td className="font-mono text-[#475569]">
-                        PIN: {u.pin} • {u.card_code}
+                        PIN: {u.pin} | {u.card_code}
                       </td>
                       <td>
                         <span className={u.active ? 'erp-badge-ok' : 'erp-badge-danger'}>
@@ -436,7 +435,7 @@ export const AdminSection: React.FC<Props> = ({ data, user, onRefresh, notify })
               </div>
             ) : data.backups.length === 0 ? (
               <div className="p-6 text-center text-[#64748b]">
-                Brak zapisanych archiwów bazy danych. Użyj przycisku „Utwórz kopię zapasową bazy”.
+                Brak zapisanych archiwów bazy danych. Użyj przycisku "Utwórz kopię zapasową bazy".
               </div>
             ) : (
               <table className="erp-table">
@@ -475,8 +474,6 @@ export const AdminSection: React.FC<Props> = ({ data, user, onRefresh, notify })
           </div>
         </div>
       )}
-
-      {/* MODAL: Reset hasła */}
       {resetTarget && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form

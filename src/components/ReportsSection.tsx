@@ -64,7 +64,6 @@ export const ReportsSection: React.FC<Props> = ({ data, notify }) => {
 
   return (
     <div className="h-full overflow-y-auto space-y-2.5 pr-1">
-      {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
         <div className="erp-panel p-3">
           <div className="text-[11px] text-[#475569]">Obrót brutto ogółem</div>
@@ -84,8 +83,6 @@ export const ReportsSection: React.FC<Props> = ({ data, notify }) => {
           <div className="text-lg font-black text-[#784b08]">{analytics.avgMargin.toFixed(1)}%</div>
         </div>
       </div>
-
-      {/* Accounting & JPK Exports */}
       <div className="erp-panel overflow-hidden">
         <div className="erp-panel-header flex items-center gap-1.5">
           <FileSpreadsheet className="w-4 h-4 text-[#1d467d]" />
@@ -141,8 +138,6 @@ export const ReportsSection: React.FC<Props> = ({ data, notify }) => {
           </button>
         </div>
       </div>
-
-      {/* Cashier Work & Dead Stock Tables */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
         <div className="erp-panel overflow-hidden">
           <div className="erp-panel-header flex items-center gap-1.5">
@@ -179,7 +174,7 @@ export const ReportsSection: React.FC<Props> = ({ data, notify }) => {
 
         <div className="erp-panel overflow-hidden">
           <div className="erp-panel-header flex items-center gap-1.5">
-            <PackageSearch className="w-3.5 h-3.5 text-[#784b08]" /> Analiza rotacji — towary zalegające (&gt;40 dni bez sprzedaży)
+            <PackageSearch className="w-3.5 h-3.5 text-[#784b08]" /> Analiza rotacji - towary zalegające (&gt;40 dni bez sprzedaży)
           </div>
           <table className="erp-table">
             <thead>

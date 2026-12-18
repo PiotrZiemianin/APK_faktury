@@ -105,7 +105,7 @@ function createSeedDb(company: CompanyInfo): StoredCompanyDb {
       recovery_key: 'FF-RATUNEK-2026-9X4K-77M2',
       offline_mode: 'false',
       ksef_env: 'PRODUKCYJNE (ksef.mf.gov.pl)',
-      ksef_cert_name: 'Certyfikat Kwalifikowany Pieczęci KSeF — Ważny do 2028-12-31',
+      ksef_cert_name: 'Certyfikat Kwalifikowany Pieczęci KSeF - Ważny do 2028-12-31',
       ksef_token: 'KSEF-TOKEN-5261040828-PROD-A91F82C4',
       ksef_auto_send: 'true',
       lan_mode: 'true',
@@ -531,7 +531,7 @@ function createSeedDb(company: CompanyInfo): StoredCompanyDb {
         cyclic_interval: '',
         related_doc_number: '',
         cashier_name: 'Piotr Ziemianin',
-        notes: 'Dostawa na budowę Metro Warszawa — faktura przeterminowana',
+        notes: 'Dostawa na budowę Metro Warszawa - faktura przeterminowana',
         items: [
           { sku: 'NARZ-001', name: 'Wiertarko-wkrętarka udarowa Bosch GSB 18V-55', qty: 6, unit: 'szt.', priceNet: 650, vatRate: 23 },
           { sku: 'NARZ-003', name: 'Zestaw bitów i wierteł DeWalt Extreme 100 el.', qty: 10, unit: 'kpl.', priceNet: 109.5, vatRate: 23 },
@@ -645,7 +645,7 @@ function createSeedDb(company: CompanyInfo): StoredCompanyDb {
         cyclic_interval: '',
         related_doc_number: 'FV/2026/12/002',
         cashier_name: 'Anna Nowak',
-        notes: 'Zwrot 1 szt. — wymaga zatwierdzenia Kierownika',
+        notes: 'Zwrot 1 szt. - wymaga zatwierdzenia Kierownika',
         items: [{ sku: 'NARZ-002', name: 'Szlifierka kątowa Makita GA5030R 125mm 720W (Zwrot)', qty: -1, unit: 'szt.', priceNet: 260, vatRate: 23 }],
         email_sent_at: '',
       },
@@ -672,7 +672,7 @@ function createSeedDb(company: CompanyInfo): StoredCompanyDb {
         cyclic_interval: '',
         related_doc_number: '',
         cashier_name: 'Asystent AI FaktuFlow',
-        notes: 'Szkic wygenerowany przez Asystenta AI — WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA',
+        notes: 'Szkic wygenerowany przez Asystenta AI - WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA',
         items: [{ sku: 'NARZ-001', name: 'Wiertarko-wkrętarka udarowa Bosch GSB 18V-55', qty: 2, unit: 'szt.', priceNet: 650, vatRate: 23 }],
         email_sent_at: '',
       },
@@ -1198,7 +1198,7 @@ export function createBrowserBackend(getCtx: () => { companyId: string; user: Us
       if (db.settings.offline_mode === 'true') {
         doc.ksef_status = 'OFFLINE_QUEUE';
         saveDb(company.id, db);
-        return { queued: true, message: 'Tryb offline — faktura dodana do kolejki KSeF.' };
+        return { queued: true, message: 'Tryb offline - faktura dodana do kolejki KSeF.' };
       }
       doc.ksef_status = 'SENT';
       doc.ksef_number = genKsef(db.settings.company_nip);
@@ -1647,7 +1647,7 @@ ${rowsXml}
           payment_method: 'Przelew 14 dni',
           payment_status: 'UNPAID',
           is_ai_draft: true,
-          notes: `Szkic AI z polecenia: "${prompt}" — WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA`,
+          notes: `Szkic AI z polecenia: "${prompt}" - WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA`,
           items: [{ sku: p.sku, name: p.name, qty, unit: p.unit, priceNet: p.sale_price_net, vatRate: p.vat_rate }],
         });
         return {
@@ -1659,7 +1659,7 @@ ${rowsXml}
       if (lower.includes('prognoz')) {
         return {
           reply:
-            '**Prognoza zatowarowania przed weekendem:**\n• Szlifierka Makita GA5030R: zamów +25 szt.\n• Piana montażowa Soudal 750ml: zamów +40 szt.\n• Czytnik Zebra DS2208: zamów +10 szt.',
+            '**Prognoza zatowarowania przed weekendem:**\n- Szlifierka Makita GA5030R: zamów +25 szt.\n- Piana montażowa Soudal 750ml: zamów +40 szt.\n- Czytnik Zebra DS2208: zamów +10 szt.',
         };
       }
       return {
@@ -1672,7 +1672,7 @@ ${rowsXml}
       const { db, company } = loadDb(companyId);
       const p = db.products.find((x) => x.id === productId);
       if (!p) throw new Error('Nie znaleziono produktu');
-      const desc = `${p.name} (${p.sku}) — niezawodny produkt z kategorii ${p.category}, dostępny od ręki z szybką wysyłką 24h i pełną e-fakturą KSeF VAT ${p.vat_rate}%.`;
+      const desc = `${p.name} (${p.sku}) - niezawodny produkt z kategorii ${p.category}, dostępny od ręki z szybką wysyłką 24h i pełną e-fakturą KSeF VAT ${p.vat_rate}%.`;
       p.web_description = desc;
       saveDb(company.id, db);
       return { ok: true, description: desc };

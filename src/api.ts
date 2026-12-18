@@ -15,8 +15,6 @@ declare global {
 let baseUrl = window.faktuflowDesktop?.defaultApiUrl || 'http://127.0.0.1:4570';
 let activeCompanyId = 'faktuflow_demo';
 let activeUser: UserAccount | null = null;
-
-// Automatically use browser backend on HTTPS static hosts (GitHub Pages / Vercel / Netlify)
 // or if local desktop SQLite server is not running.
 let webModeForced =
   !window.faktuflowDesktop?.isDesktop &&

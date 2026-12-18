@@ -130,16 +130,12 @@ export function generateKsefQrMatrix(payload: string): boolean[][] {
   putFinder(0, 0);
   putFinder(0, size - 7);
   putFinder(size - 7, 0);
-
-  // Timing patterns
   for (let i = 8; i < size - 8; i++) {
     reserved[6][i] = true;
     reserved[i][6] = true;
     grid[6][i] = i % 2 === 0;
     grid[i][6] = i % 2 === 0;
   }
-
-  // Deterministic bit stream from payload string
   let hash = 2166136261;
   for (let i = 0; i < payload.length; i++) {
     hash ^= payload.charCodeAt(i);

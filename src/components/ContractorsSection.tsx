@@ -89,7 +89,6 @@ export const ContractorsSection: React.FC<Props> = ({
 
   return (
     <div className="h-full flex flex-col gap-2">
-      {/* Upper Contractors Data Grid */}
       <div className="flex-[3] min-h-0 erp-panel flex flex-col overflow-hidden">
         <div className="p-2 bg-[#f5f7fa] border-b border-[#b8c2cf] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1">
@@ -165,9 +164,9 @@ export const ContractorsSection: React.FC<Props> = ({
                     <td>{c.city}</td>
                     <td className="text-right font-bold">{c.discount_percent}%</td>
                     <td className="text-right">
-                      {c.credit_limit > 0 ? `${c.current_balance.toFixed(0)} / ${c.credit_limit.toFixed(0)} zł` : '—'}
+                      {c.credit_limit > 0 ? `${c.current_balance.toFixed(0)} / ${c.credit_limit.toFixed(0)} zł` : '-'}
                     </td>
-                    <td className="font-mono text-[#1f5932]">{c.loyalty_card || '—'}</td>
+                    <td className="font-mono text-[#1f5932]">{c.loyalty_card || '-'}</td>
                     <td className="text-right font-bold text-[#1d467d]">{c.loyalty_points} pkt</td>
                   </tr>
                 );
@@ -176,13 +175,11 @@ export const ContractorsSection: React.FC<Props> = ({
           </table>
         </div>
       </div>
-
-      {/* Lower Details */}
       <div className="flex-[2] min-h-0 erp-panel flex flex-col overflow-hidden">
         <div className="erp-panel-header flex items-center justify-between">
           <span className="flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-[#1d467d]" />
-            Kartoteka kontrahenta: {selected ? `${selected.name} (Dokumenty: ${contractorHistory.length})` : '—'}
+            Kartoteka kontrahenta: {selected ? `${selected.name} (Dokumenty: ${contractorHistory.length})` : '-'}
           </span>
           {selected?.nip && (
             <button
@@ -208,13 +205,13 @@ export const ContractorsSection: React.FC<Props> = ({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div className="lg:col-span-7 space-y-2">
                 <div className="text-[#475569]">
-                  Adres: <strong>{selected.address}, {selected.postal_code} {selected.city}</strong> • E-mail:{' '}
-                  {selected.email || 'brak'} • Tel: {selected.phone || 'brak'}
+                  Adres: <strong>{selected.address}, {selected.postal_code} {selected.city}</strong> | E-mail:{' '}
+                  {selected.email || 'brak'} | Tel: {selected.phone || 'brak'}
                 </div>
 
                 {wlCheck && (
                   <div className="p-2 bg-[#e6f3ea] border border-[#9fc9ac] text-[#1f5932] text-[11px]">
-                    <strong>Biała Lista Podatników VAT:</strong> Status <strong>{wlCheck.statusVat}</strong> • Rachunek:{' '}
+                    <strong>Biała Lista Podatników VAT:</strong> Status <strong>{wlCheck.statusVat}</strong> | Rachunek:{' '}
                     <span className="font-mono">{wlCheck.iban}</span> (ID: {wlCheck.requestId})
                   </div>
                 )}
@@ -301,8 +298,6 @@ export const ContractorsSection: React.FC<Props> = ({
           )}
         </div>
       </div>
-
-      {/* MODAL: Nowy kontrahent */}
       {showAdd && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form

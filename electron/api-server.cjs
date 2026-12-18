@@ -111,8 +111,6 @@ function createApiApp(port = 4570) {
     const dbInfo = await getDb(companyId);
     return { ...dbInfo, userRole, userName };
   }
-
-  // Health & LAN Workstation discovery
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
@@ -123,8 +121,6 @@ function createApiApp(port = 4570) {
       recoveryFile: RECOVERY_TXT,
     });
   });
-
-  // Companies list
   app.get('/api/companies', async (_req, res) => {
     try {
       const companies = getCompanies();
@@ -148,8 +144,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Public login accounts list for selected company
   app.get('/api/login-users', async (req, res) => {
     try {
       const { db, company } = await getDb(req.query.companyId);
@@ -167,8 +161,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Standard login
   app.post('/api/auth/login', async (req, res) => {
     try {
       const { companyId, login, password } = req.body;
@@ -191,8 +183,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Quick POS PIN or Employee Card login
   app.post('/api/auth/pin', async (req, res) => {
     try {
       const { companyId, pin, cardCode } = req.body;
@@ -221,8 +211,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Verify Manager/Owner PIN for high discount override on POS
   app.post('/api/auth/verify-manager', async (req, res) => {
     try {
       const { db } = await ctx(req);
@@ -240,8 +228,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Forgot password request (regular employees)
   app.post('/api/auth/forgot-request', async (req, res) => {
     try {
       const { companyId, login, note } = req.body;
@@ -272,8 +258,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Owner Recovery via Local Recovery Key
   app.post('/api/auth/recover-owner', async (req, res) => {
     try {
       const { companyId, recoveryKey, newPassword, newPin } = req.body;
@@ -301,8 +285,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Bootstrap state with strict role-based filtering
   app.get('/api/bootstrap', async (req, res) => {
     try {
       const { db, company, companyId, userRole } = await ctx(req);
@@ -318,7 +300,6 @@ function createApiApp(port = 4570) {
       const rawProducts = queryAll(db, `SELECT * FROM products ORDER BY category ASC, name ASC`);
       const products = rawProducts.map((p) => {
         if (isOperational) {
-          // Operational employees cannot see purchase prices, margins or company profits
           return {
             ...p,
             purchase_price_net: null,
@@ -379,8 +360,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // GUS NIP Lookup
   app.get('/api/gus/:nip', (req, res) => {
     const cleanNip = String(req.params.nip || '').replace(/\D/g, '');
     if (cleanNip.length !== 10) {
@@ -389,7 +368,6 @@ function createApiApp(port = 4570) {
     if (GUS_MOCK_DIRECTORY[cleanNip]) {
       return res.json({ source: 'GUS REGON BIR1', data: GUS_MOCK_DIRECTORY[cleanNip] });
     }
-    // Realistic fallback for any 10-digit NIP typed during testing
     const cities = [
       { city: 'Warszawa', postal: '00-844', street: 'ul. Grzybowska' },
       { city: 'Kraków', postal: '31-545', street: 'al. Pokoju' },
@@ -411,8 +389,6 @@ function createApiApp(port = 4570) {
       },
     });
   });
-
-  // Create sales or invoicing document (POS Paragon, Faktura VAT, Proforma, Korekta, Zamówienie, Cykliczna)
   app.post('/api/documents', async (req, res) => {
     try {
       const { db, companyId, userRole, userName } = await ctx(req);
@@ -462,8 +438,6 @@ function createApiApp(port = 4570) {
       totalNet = Number(totalNet.toFixed(2));
       totalVat = Number(totalVat.toFixed(2));
       const totalGross = Number((totalNet + totalVat).toFixed(2));
-
-      // Trade credit limit check for B2B unpaid invoices
       if (contractor_id && payment_status !== 'PAID' && totalGross > 0) {
         const contractor = queryOne(db, `SELECT * FROM contractors WHERE id = ?`, [contractor_id]);
         if (contractor && contractor.credit_limit > 0) {
@@ -550,8 +524,6 @@ function createApiApp(port = 4570) {
         ],
         false
       );
-
-      // Update stock & loyalty points when document is approved sale/correction
       if (status === 'APPROVED' && ['PA', 'FV', 'FKOR'].includes(doc_type)) {
         for (const it of items) {
           db.run(
@@ -585,8 +557,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Approve AI Draft or Pending Correction
   app.post('/api/documents/:id/approve', async (req, res) => {
     try {
       const { db, companyId, userRole, userName } = await ctx(req);
@@ -648,8 +618,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Convert Order (ZK) or Proforma (FP) to FV or PA
   app.post('/api/documents/:id/convert', async (req, res) => {
     try {
       const { db, companyId, userName } = await ctx(req);
@@ -702,8 +670,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Send e-Invoice PDF via e-mail
   app.post('/api/documents/:id/send-email', async (req, res) => {
     try {
       const { db, companyId } = await ctx(req);
@@ -718,8 +684,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Send single invoice to KSeF
   app.post('/api/ksef/send/:id', async (req, res) => {
     try {
       const { db, companyId } = await ctx(req);
@@ -744,8 +708,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Flush KSeF offline queue
   app.post('/api/ksef/flush-queue', async (req, res) => {
     try {
       const { db, companyId } = await ctx(req);
@@ -769,8 +731,6 @@ function createApiApp(port = 4570) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Generate structured KSeF FA(2) XML for preview/download
   app.get('/api/ksef/xml/:id', async (req, res) => {
     try {
       const { db } = await ctx(req);
@@ -831,8 +791,6 @@ ${rowsXml}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Convert incoming KSeF purchase invoice directly into PZ warehouse document
   app.post('/api/ksef/incoming/:id/create-pz', async (req, res) => {
     try {
       const { db, companyId, userName } = await ctx(req);
@@ -873,8 +831,6 @@ ${rowsXml}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Products CRUD
   app.post('/api/products', async (req, res) => {
     try {
       const { db, companyId, userRole } = await ctx(req);
@@ -959,8 +915,6 @@ ${rowsXml}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Warehouse Documents (PZ, WZ, RW, PW, MM)
   app.post('/api/warehouse/docs', async (req, res) => {
     try {
       const { db, companyId, userRole, userName } = await ctx(req);
@@ -1032,8 +986,6 @@ ${rowsXml}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Delivery import from XML / CSV / EDI
   app.post('/api/warehouse/import-delivery', async (req, res) => {
     try {
       const { db, companyId, userName } = await ctx(req);
@@ -1097,7 +1049,7 @@ ${rowsXml}
           new Date().toISOString().slice(0, 10),
           Number(totalNet.toFixed(2)),
           userName,
-          `Automatyczny import dostawy (${format}) — ${pzItems.length} poz.`,
+          `Automatyczny import dostawy (${format}) - ${pzItems.length} poz.`,
           JSON.stringify(pzItems),
         ]
       );
@@ -1107,8 +1059,6 @@ ${rowsXml}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Quick Barcode Inventory (without closing store)
   app.post('/api/warehouse/inventories', async (req, res) => {
     try {
       const { db, companyId, userRole, userName } = await ctx(req);
@@ -1182,8 +1132,6 @@ ${rowsXml}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Contractors & Loyalty Program
   app.post('/api/contractors', async (req, res) => {
     try {
       const { db, companyId, userRole } = await ctx(req);
@@ -1255,8 +1203,6 @@ ${rowsXml}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Finance operations (KP, KW, Bank) & Automatic Bank Transfer Pairing
   app.post('/api/finance', async (req, res) => {
     try {
       const { db, companyId, userRole } = await ctx(req);
@@ -1331,8 +1277,6 @@ ${rowsXml}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Accounting & JPK Exports
   app.get('/api/reports/export', async (req, res) => {
     try {
       const { db } = await ctx(req);
@@ -1409,8 +1353,6 @@ ${rows}
           content: [header, ...lines].join('\r\n'),
         });
       }
-
-      // Full package for accounting office
       const fin = queryAll(db, `SELECT * FROM finance_ops`);
       const wh = queryAll(db, `SELECT * FROM warehouse_docs`);
       return res.json({
@@ -1432,8 +1374,6 @@ ${rows}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Built-in AI Assistant (Natural language navigation, human-approved invoice/order drafts, forecasting, anomalies, pricing, web product copy)
   app.get('/api/ai/insights', async (req, res) => {
     try {
       const { db, userRole } = await ctx(req);
@@ -1487,7 +1427,7 @@ ${rows}
         anomalies.push({
           severity: 'HIGH',
           title: `Przeterminowane należności (${overdueDocs.length} dok. na ${sum} zł)`,
-          detail: 'Sprawdź sekcję Finanse i Rozrachunki — dostępne przelewy bankowe do automatycznego sparowania.',
+          detail: 'Sprawdź sekcję Finanse i Rozrachunki - dostępne przelewy bankowe do automatycznego sparowania.',
         });
       }
       if (offlineQueue.length) {
@@ -1509,7 +1449,7 @@ ${rows}
         anomalies.push({
           severity: 'HIGH',
           title: `Krótki termin ważności partii (${nearExpiry.map((x) => x.sku).join(', ')})`,
-          detail: `Partia ${nearExpiry[0].batch_no} wygasa ${nearExpiry[0].expiry_date} — zalecana promocja na stanowisku POS.`,
+          detail: `Partia ${nearExpiry[0].batch_no} wygasa ${nearExpiry[0].expiry_date} - zalecana promocja na stanowisku POS.`,
         });
       }
 
@@ -1525,8 +1465,6 @@ ${rows}
       const { prompt = '' } = req.body;
       const text = String(prompt).trim();
       const lower = text.toLowerCase();
-
-      // 1. Natural language navigation commands
       const navRules = [
         { keys: ['pos', 'kasa', 'stanowisko kasowe', 'paragon'], section: 'pos', label: 'Stanowisko Kasowe POS' },
         { keys: ['sprzedaż', 'sprzedaz'], section: 'sales', label: 'Sprzedaż' },
@@ -1555,8 +1493,6 @@ ${rows}
           }
         }
       }
-
-      // 2. Draft invoice or order creation (ALWAYS requires human approval!)
       if (
         lower.includes('wystaw') ||
         lower.includes('szkic') ||
@@ -1567,7 +1503,7 @@ ${rows}
       ) {
         if (userRole === 'ACCOUNTANT') {
           return res.json({
-            reply: 'Twoja rola (Księgowość) pozwala wyłącznie na podgląd i eksport dokumentów — nie mogę utworzyć szkicu sprzedaży.',
+            reply: 'Twoja rola (Księgowość) pozwala wyłącznie na podgląd i eksport dokumentów - nie mogę utworzyć szkicu sprzedaży.',
           });
         }
         const contractors = queryAll(db, `SELECT * FROM contractors`);
@@ -1626,7 +1562,7 @@ ${rows}
             net,
             vat,
             gross,
-            `Szkic AI z polecenia: "${text}" — WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA`,
+            `Szkic AI z polecenia: "${text}" - WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA`,
             JSON.stringify(items),
           ]
         );
@@ -1634,16 +1570,14 @@ ${rows}
         return res.json({
           reply:
             `Utworzyłem szkic **${docNumber}** (${isOrder ? 'Zamówienie klienta' : 'Faktura VAT'}):\n` +
-            `• Kontrahent: **${matchedContractor.name}**\n` +
-            `• Pozycja: **${matchedProduct.name}** × ${qty} ${matchedProduct.unit}\n` +
-            `• Kwota brutto: **${gross.toFixed(2)} zł**\n\n` +
-            `Zgodnie z zasadami bezpieczeństwa dokument ma status **SZKIC_AI** i nie został jeszcze wysłany do KSeF — przejdź do listy i kliknij **Zatwierdź szkic**.`,
+            `- Kontrahent: **${matchedContractor.name}**\n` +
+            `- Pozycja: **${matchedProduct.name}** × ${qty} ${matchedProduct.unit}\n` +
+            `- Kwota brutto: **${gross.toFixed(2)} zł**\n\n` +
+            `Zgodnie z zasadami bezpieczeństwa dokument ma status **SZKIC_AI** i nie został jeszcze wysłany do KSeF - przejdź do listy i kliknij **Zatwierdź szkic**.`,
           navigateTo: isOrder ? 'sales' : 'invoicing',
           createdDraft: docNumber,
         });
       }
-
-      // 3. Stock forecasting
       if (lower.includes('prognoz') || lower.includes('zatowarow') || lower.includes('weekend') || lower.includes('brakuje')) {
         const low = queryAll(
           db,
@@ -1652,15 +1586,13 @@ ${rows}
         const lines = low
           .map(
             (p) =>
-              `• **${p.name}** (${p.sku}): stan łączny ${p.stock_main + p.stock_warehouse} szt. (min. ${p.min_stock}) -> zamów **+${Math.max(15, p.min_stock * 3)} szt.**`
+              `- **${p.name}** (${p.sku}): stan łączny ${p.stock_main + p.stock_warehouse} szt. (min. ${p.min_stock}) -> zamów **+${Math.max(15, p.min_stock * 3)} szt.**`
           )
           .join('\n');
         return res.json({
           reply: `**Prognoza zatowarowania przed weekendem:**\nWykryto ${low.length} indeksy wymagające pilnego uzupełnienia:\n${lines || 'Wszystkie stany powyżej progów minimalnych.'}`,
         });
       }
-
-      // 4. Anomalies & Overdue
       if (lower.includes('anomali') || lower.includes('przetermin') || lower.includes('alert')) {
         const overdue = queryAll(
           db,
@@ -1670,30 +1602,26 @@ ${rows}
         return res.json({
           reply:
             `**Raport anomalii operacyjnych:**\n` +
-            `• Przeterminowane faktury sprzedaży: **${overdue.length}** (${overdue.map((o) => `${o.doc_number} na ${o.total_gross} zł`).join(', ') || 'brak'})\n` +
-            `• Faktury w kolejce awaryjnej KSeF: **${queue}**\n` +
-            `• Partia **CHEM-001 (Piana Soudal)** ma krótki termin ważności (2027-01-15) i niski stan na sklepie.`,
+            `- Przeterminowane faktury sprzedaży: **${overdue.length}** (${overdue.map((o) => `${o.doc_number} na ${o.total_gross} zł`).join(', ') || 'brak'})\n` +
+            `- Faktury w kolejce awaryjnej KSeF: **${queue}**\n` +
+            `- Partia **CHEM-001 (Piana Soudal)** ma krótki termin ważności (2027-01-15) i niski stan na sklepie.`,
         });
       }
-
-      // 5. On-demand sales summary report
       const docs = queryAll(db, `SELECT total_net, total_gross, doc_type FROM documents WHERE status = 'APPROVED'`);
       const sumGross = docs.reduce((s, d) => s + Number(d.total_gross || 0), 0).toFixed(2);
       res.json({
         reply:
           `Przeanalizowałem bieżącą bazę podmiotu (${docs.length} zatwierdzonych dokumentów o łącznej wartości **${sumGross} zł brutto**).\n\n` +
           `Możesz wydać mi polecenie w języku naturalnym, np.:\n` +
-          `• *"Wystaw szkic faktury dla Budimex na 4 wiertarki Bosch"*\n` +
-          `• *"Prognoza zatowarowania przed weekendem"*\n` +
-          `• *"Wykryj anomalie i przeterminowane płatności"*\n` +
-          `• *"Otwórz stanowisko kasowe POS"*`,
+          `- *"Wystaw szkic faktury dla Budimex na 4 wiertarki Bosch"*\n` +
+          `- *"Prognoza zatowarowania przed weekendem"*\n` +
+          `- *"Wykryj anomalie i przeterminowane płatności"*\n` +
+          `- *"Otwórz stanowisko kasowe POS"*`,
       });
     } catch (e) {
       res.status(500).json({ error: e.message });
     }
   });
-
-  // AI E-commerce product description generator
   app.post('/api/ai/describe-product', async (req, res) => {
     try {
       const { db, companyId } = await ctx(req);
@@ -1702,7 +1630,7 @@ ${rows}
       if (!prod) return res.status(404).json({ error: 'Nie znaleziono produktu.' });
 
       const generated =
-        `${prod.name} (SKU: ${prod.sku}, EAN: ${prod.ean}) — sprawdzony produkt z kategorii ${prod.category}, ` +
+        `${prod.name} (SKU: ${prod.sku}, EAN: ${prod.ean}) - sprawdzony produkt z kategorii ${prod.category}, ` +
         `przeznaczony do intensywnego użytku profesjonalnego oraz domowego. Gwarantuje wysoką trwałość, powtarzalną jakość ` +
         `i pełną zgodność z normami bezpieczeństwa. Dostępny od ręki w sieci sprzedaży z szybką wysyłką 24h i pełną fakturą VAT ${prod.vat_rate}% (KSeF).`;
 
@@ -1712,8 +1640,6 @@ ${rows}
       res.status(500).json({ error: e.message });
     }
   });
-
-  // Administration: Users, Password/PIN resets, Settings, Devices, Backups
   app.post('/api/admin/users', async (req, res) => {
     try {
       const { db, companyId, userRole } = await ctx(req);
@@ -1841,7 +1767,7 @@ function startApiServer(port = 4570, bindHost = '0.0.0.0') {
       })
       .on('error', (err) => {
         if (err.code === 'EADDRINUSE') {
-          console.log(`[FaktuFlow Server] Port ${port} jest już aktywny — używam istniejącej instancji serwera.`);
+          console.log(`[FaktuFlow Server] Port ${port} jest już aktywny - używam istniejącej instancji serwera.`);
           resolve({ server: null, port });
         } else {
           console.error(err);

@@ -180,7 +180,6 @@ export const InvoicingKsefSection: React.FC<Props> = ({
 
   return (
     <div className="h-full flex flex-col gap-2">
-      {/* Classic Sub-toolbar */}
       <div className="erp-panel px-3 py-1.5 bg-[#f5f7fa] flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -195,7 +194,7 @@ export const InvoicingKsefSection: React.FC<Props> = ({
             onClick={() => setTab('INCOMING_KSEF')}
             className={tab === 'INCOMING_KSEF' ? 'erp-btn-primary' : 'erp-btn'}
           >
-            <Download className="w-3.5 h-3.5" /> Faktury Zakupowe z KSeF → Dokumenty PZ ({data.ksefIncoming.length})
+            <Download className="w-3.5 h-3.5" /> Faktury Zakupowe z KSeF - Dokumenty PZ ({data.ksefIncoming.length})
           </button>
         </div>
 
@@ -278,13 +277,13 @@ export const InvoicingKsefSection: React.FC<Props> = ({
                           <span className="erp-badge-neutral">{inv.doc_type}</span>
                         </td>
                         <td>{inv.contractor_name}</td>
-                        <td className="font-mono text-[#475569]">{inv.contractor_nip || '—'}</td>
+                        <td className="font-mono text-[#475569]">{inv.contractor_nip || '-'}</td>
                         <td>{inv.issue_date}</td>
                         <td className="text-right">{inv.total_net.toFixed(2)} zł</td>
                         <td className="text-right font-bold">{inv.total_gross.toFixed(2)} zł</td>
                         <td>
                           {inv.status === 'SZKIC_AI' ? (
-                            <span className="erp-badge-warn">Szkic AI — do zatwierdzenia</span>
+                            <span className="erp-badge-warn">Szkic AI - do zatwierdzenia</span>
                           ) : inv.status === 'PENDING_APPROVAL' ? (
                             <span className="erp-badge-warn">Wymaga akceptacji Kierownika</span>
                           ) : inv.ksef_status === 'SENT' ? (
@@ -305,12 +304,10 @@ export const InvoicingKsefSection: React.FC<Props> = ({
               </table>
             </div>
           </div>
-
-          {/* Lower Details */}
           <div className="flex-[2] min-h-0 erp-panel flex flex-col overflow-hidden">
             <div className="erp-panel-header flex flex-wrap items-center justify-between gap-2">
               <span>
-                Szczegóły faktury: {selectedInvoice ? `${selectedInvoice.doc_number} — ${selectedInvoice.contractor_name}` : '—'}
+                Szczegóły faktury: {selectedInvoice ? `${selectedInvoice.doc_number} - ${selectedInvoice.contractor_name}` : '-'}
               </span>
               {selectedInvoice && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -390,10 +387,10 @@ export const InvoicingKsefSection: React.FC<Props> = ({
                 <div>
                   <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-[#e1e6ed] text-xs text-[#475569]">
                     {selectedInvoice.ksef_number
-                      ? `Numer KSeF: ${selectedInvoice.ksef_number} • Poświadczenie UPO: ${selectedInvoice.ksef_upo}`
-                      : 'Tryb Offline24 / Przed wysyłką — wizualizacja PDF zawiera podwójny kod QR (OFFLINE + CERTYFIKAT)'}
-                    {selectedInvoice.cyclic_interval && ` • Cykl: ${selectedInvoice.cyclic_interval}`}
-                    {selectedInvoice.email_sent_at && ` • E-mail: ${selectedInvoice.email_sent_at}`}
+                      ? `Numer KSeF: ${selectedInvoice.ksef_number} | Poświadczenie UPO: ${selectedInvoice.ksef_upo}`
+                      : 'Tryb Offline24 / Przed wysyłką - wizualizacja PDF zawiera podwójny kod QR (OFFLINE + CERTYFIKAT)'}
+                    {selectedInvoice.cyclic_interval && ` | Cykl: ${selectedInvoice.cyclic_interval}`}
+                    {selectedInvoice.email_sent_at && ` | E-mail: ${selectedInvoice.email_sent_at}`}
                   </div>
                   <table className="erp-table">
                     <thead>
@@ -481,8 +478,6 @@ export const InvoicingKsefSection: React.FC<Props> = ({
           </div>
         </div>
       )}
-
-      {/* MODAL: Kreator Faktury z GUS + Białą Listą VAT + Split Payment */}
       {showCreator && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto">
           <form
@@ -490,7 +485,7 @@ export const InvoicingKsefSection: React.FC<Props> = ({
             className="bg-white border border-[#8e9bab] rounded-[3px] max-w-xl w-full shadow-lg overflow-hidden"
           >
             <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold">
-              Wystawianie faktury (Integracja GUS REGON • Biała Lista VAT MF • KSeF 2.0)
+              Wystawianie faktury (Integracja GUS REGON | Biała Lista VAT MF | KSeF 2.0)
             </div>
             <div className="p-4 space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -501,10 +496,10 @@ export const InvoicingKsefSection: React.FC<Props> = ({
                     onChange={(e) => setForm({ ...form, doc_type: e.target.value as any })}
                     className="erp-input w-full"
                   >
-                    <option value="FV">Faktura VAT (FV → KSeF)</option>
+                    <option value="FV">Faktura VAT (FV - KSeF)</option>
                     <option value="FP">Faktura Proforma (FP)</option>
-                    <option value="FZAL">Faktura Zaliczkowa (FZAL → KSeF)</option>
-                    <option value="FKOR">Faktura Korygująca (FKOR → KSeF)</option>
+                    <option value="FZAL">Faktura Zaliczkowa (FZAL - KSeF)</option>
+                    <option value="FKOR">Faktura Korygująca (FKOR - KSeF)</option>
                     <option value="FCYK">Faktura Cykliczna (harmonogram)</option>
                   </select>
                 </div>
@@ -611,7 +606,7 @@ export const InvoicingKsefSection: React.FC<Props> = ({
 
               {estimatedGross >= 15000 && (
                 <div className="p-2 bg-[#fdf3e1] border border-[#dfc088] text-[#784b08] text-[11px] font-semibold">
-                  Wartość brutto ({estimatedGross.toFixed(2)} PLN) przekracza 15 000 PLN — system automatycznie doda obowiązkową adnotację „Mechanizm Podzielonej Płatności (Split Payment)”.
+                  Wartość brutto ({estimatedGross.toFixed(2)} PLN) przekracza 15 000 PLN - system automatycznie doda obowiązkową adnotację "Mechanizm Podzielonej Płatności (Split Payment)".
                 </div>
               )}
 
@@ -659,13 +654,11 @@ export const InvoicingKsefSection: React.FC<Props> = ({
           </form>
         </div>
       )}
-
-      {/* MODAL: XML FA(2) */}
       {xmlPreview && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-2xl w-full shadow-lg overflow-hidden">
             <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
-              <span>Struktura logiczna KSeF FA(2) XML — {xmlPreview.docNum}</span>
+              <span>Struktura logiczna KSeF FA(2) XML - {xmlPreview.docNum}</span>
               <div className="flex gap-1.5">
                 <button
                   type="button"

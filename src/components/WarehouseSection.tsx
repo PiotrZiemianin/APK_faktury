@@ -218,7 +218,6 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
 
   return (
     <div className="h-full flex flex-col gap-2">
-      {/* Classic Sub-toolbar */}
       <div className="erp-panel px-3 py-1.5 bg-[#f5f7fa] flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -339,7 +338,7 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
                         </td>
                         <td className="text-right">{p.stock_warehouse}</td>
                         <td className="text-[11px] text-[#475569]">
-                          {p.batch_no || '—'} {p.expiry_date ? `(ważne: ${p.expiry_date})` : ''}
+                          {p.batch_no || '-'} {p.expiry_date ? `(ważne: ${p.expiry_date})` : ''}
                         </td>
                       </tr>
                     );
@@ -348,12 +347,10 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
               </table>
             </div>
           </div>
-
-          {/* Lower Details */}
           <div className="flex-[2] min-h-0 erp-panel flex flex-col overflow-hidden">
             <div className="erp-panel-header flex items-center justify-between">
               <span>
-                Karta szczegółowa towaru: {selectedProduct ? `${selectedProduct.name} [${selectedProduct.sku}]` : '—'}
+                Karta szczegółowa towaru: {selectedProduct ? `${selectedProduct.name} [${selectedProduct.sku}]` : '-'}
               </span>
               {isOperational && (
                 <span className="erp-badge-neutral">Uprawnienia operacyjne (ceny zakupu i marże ukryte)</span>
@@ -384,8 +381,8 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
                       </div>
                     </div>
                     <div className="text-[#475569]">
-                      Partia: <strong>{selectedProduct.batch_no || 'Brak'}</strong> • Nr seryjny:{' '}
-                      <strong>{selectedProduct.serial_no || 'Brak'}</strong> • Data ważności:{' '}
+                      Partia: <strong>{selectedProduct.batch_no || 'Brak'}</strong> | Nr seryjny:{' '}
+                      <strong>{selectedProduct.serial_no || 'Brak'}</strong> | Data ważności:{' '}
                       <strong>{selectedProduct.expiry_date || 'Bezterminowo'}</strong>
                     </div>
                     <div className="p-2.5 bg-[#f8fafc] border border-[#c5ccd6]">
@@ -513,7 +510,7 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
                       <td>{w.source_branch}</td>
                       <td>{w.target_branch}</td>
                       <td>{w.issue_date}</td>
-                      <td className="font-mono text-[#1f5932]">{w.ksef_source_number || '—'}</td>
+                      <td className="font-mono text-[#1f5932]">{w.ksef_source_number || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -523,7 +520,7 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
 
           <div className="flex-[2] min-h-0 erp-panel flex flex-col overflow-hidden">
             <div className="erp-panel-header">
-              Pozycje dokumentu magazynowego: {selectedWhDoc ? `${selectedWhDoc.doc_number} (${selectedWhDoc.notes || 'brak uwag'})` : '—'}
+              Pozycje dokumentu magazynowego: {selectedWhDoc ? `${selectedWhDoc.doc_number} (${selectedWhDoc.notes || 'brak uwag'})` : '-'}
             </div>
             <div className="flex-1 overflow-auto">
               {selectedWhDoc && (
@@ -727,8 +724,6 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
           </div>
         </div>
       )}
-
-      {/* MODAL: Nowy towar */}
       {showNewProdModal && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form
@@ -859,8 +854,6 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
           </form>
         </div>
       )}
-
-      {/* MODAL: Dokument magazynowy */}
       {showWhCreator && (
         <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form
@@ -878,11 +871,11 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
                   onChange={(e) => setWhForm({ ...whForm, doc_type: e.target.value as any })}
                   className="erp-input w-full"
                 >
-                  <option value="PZ">PZ — Przyjęcie zewnętrzne (+stan)</option>
-                  <option value="WZ">WZ — Wydanie zewnętrzne (-stan)</option>
-                  <option value="MM">MM — Przesunięcie międzymagazynowe</option>
-                  <option value="RW">RW — Rozchód wewnętrzny (-stan)</option>
-                  <option value="PW">PW — Przychód wewnętrzny (+stan)</option>
+                  <option value="PZ">PZ - Przyjęcie zewnętrzne (+stan)</option>
+                  <option value="WZ">WZ - Wydanie zewnętrzne (-stan)</option>
+                  <option value="MM">MM - Przesunięcie międzymagazynowe</option>
+                  <option value="RW">RW - Rozchód wewnętrzny (-stan)</option>
+                  <option value="PW">PW - Przychód wewnętrzny (+stan)</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -920,7 +913,7 @@ export const WarehouseSection: React.FC<Props> = ({ data, user, insertTrigger = 
                 >
                   {data.products.map((p) => (
                     <option key={p.id} value={p.sku}>
-                      {p.sku} — {p.name}
+                      {p.sku} - {p.name}
                     </option>
                   ))}
                 </select>

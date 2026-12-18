@@ -122,8 +122,6 @@ export const App: React.FC = () => {
       refreshData().catch((e) => notify(e.message, 'error'));
     }
   }, [company, user, refreshData, notify]);
-
-  // Classic Polish ERP Keyboard Shortcuts (Subiekt GT / Comarch Optima / Wapro Mag standard)
   useEffect(() => {
     if (!user || !company) return;
     const allowed = ROLE_ALLOWED_SECTIONS[user.role];
@@ -211,7 +209,7 @@ export const App: React.FC = () => {
     await refreshData();
     notify(
       next === 'true'
-        ? 'Włączono Tryb Offline24 — faktury otrzymują podwójny kod QR (OFFLINE + CERTYFIKAT) i trafiają do kolejki KSeF.'
+        ? 'Włączono Tryb Offline24 - faktury otrzymują podwójny kod QR (OFFLINE + CERTYFIKAT) i trafiają do kolejki KSeF.'
         : 'Przywrócono połączenie z KSeF 2.0 Online.',
       'info'
     );
@@ -240,7 +238,6 @@ export const App: React.FC = () => {
 
   return (
     <div className="h-screen w-screen bg-[#dfe3e8] text-[#1e242b] flex flex-col overflow-hidden">
-      {/* 1. CLASSIC WINDOWS MENU BAR */}
       <div className="h-8 bg-[#f5f7fa] border-b border-[#c5ccd6] px-3.5 flex items-center justify-between text-xs font-semibold select-none shrink-0">
         <div className="flex items-center gap-4">
           <span className="font-bold text-[#1d467d]">FaktuFlow ERP</span>
@@ -286,8 +283,6 @@ export const App: React.FC = () => {
           Podmiot: <strong className="text-[#1e293b]">{company.name}</strong> (NIP: {company.nip})
         </div>
       </div>
-
-      {/* 2. CLASSIC WINDOWS TOOLBAR (Górny pasek skrótów) */}
       <header className="bg-gradient-to-b from-[#f4f6f9] to-[#e4e9f0] border-b border-[#b8c2cf] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 flex-wrap">
           {allowedSections.includes('pos') && (
@@ -370,7 +365,6 @@ export const App: React.FC = () => {
 
       {/* 3. MAIN WORKSPACE: LEFT MODULE LIST + CENTER TABLES/PANELS + RIGHT SLIDE-OUT AI */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Left Classic Module Tree */}
         <nav className="w-64 bg-[#eef1f5] border-r border-[#b8c2cf] p-2.5 flex flex-col justify-between shrink-0 overflow-y-auto">
           <div>
             <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-[#475569] border-b border-[#cfd6e0] mb-1.5">
@@ -425,8 +419,6 @@ export const App: React.FC = () => {
             </div>
           </div>
         </nav>
-
-        {/* Central Workspace */}
         <main className="flex-1 min-w-0 p-2.5 overflow-hidden bg-[#dfe3e8]">
           {!data ? (
             <div className="h-full erp-panel flex items-center justify-center text-xs text-[#475569]">
@@ -512,8 +504,6 @@ export const App: React.FC = () => {
             </>
           )}
         </main>
-
-        {/* Right Slide-out AI Assistant Panel */}
         {aiDrawerOpen && data && activeSection !== 'ai' && (
           <AiAssistantPanel
             data={data}
@@ -532,8 +522,6 @@ export const App: React.FC = () => {
           />
         )}
       </div>
-
-      {/* 4. CLASSIC WINDOWS STATUS BAR */}
       <footer className="h-7 bg-[#eef1f5] border-t border-[#b8c2cf] px-3.5 flex items-center justify-between text-[11px] text-[#263345] shrink-0 select-none">
         <div className="flex items-center gap-3 truncate">
           <span>
@@ -541,9 +529,9 @@ export const App: React.FC = () => {
           </span>
           <span className="text-[#94a3b8]">|</span>
           <span className="hidden md:inline">
-            Skróty: <strong>[F1]</strong> POS • <strong>[F2]</strong> Sprzedaż • <strong>[F3]</strong> Magazyn •{' '}
-            <strong>[F4]</strong> KSeF • <strong>[Ins]</strong> Dodaj nowy • <strong>[F5]</strong> Odśwież •{' '}
-            <strong>[F9]</strong> Panel AI • <strong>[Esc]</strong> Zamknij
+            Skróty: <strong>[F1]</strong> POS | <strong>[F2]</strong> Sprzedaż | <strong>[F3]</strong> Magazyn -{' '}
+            <strong>[F4]</strong> KSeF | <strong>[Ins]</strong> Dodaj nowy | <strong>[F5]</strong> Odśwież -{' '}
+            <strong>[F9]</strong> Panel AI | <strong>[Esc]</strong> Zamknij
           </span>
         </div>
         <div className="flex items-center gap-3 shrink-0">
@@ -556,11 +544,7 @@ export const App: React.FC = () => {
           <span className="font-mono font-semibold">{clock}</span>
         </div>
       </footer>
-
-      {/* Print / e-Invoice PDF Modal with KSeF 2.0 QR Codes */}
       {data && <DocumentPrintModal doc={printDoc} company={data.company} onClose={() => setPrintDoc(null)} />}
-
-      {/* Shift Switch Modal */}
       {showShiftModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <form
@@ -596,15 +580,13 @@ export const App: React.FC = () => {
           </form>
         </div>
       )}
-
-      {/* Keyboard Shortcuts Help Modal */}
       {showShortcutsHelp && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">
             <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold flex justify-between">
               <span>Standardowe skróty klawiszowe systemu ERP</span>
               <button type="button" onClick={() => setShowShortcutsHelp(false)} className="cursor-pointer">
-                ✕
+                X
               </button>
             </div>
             <div className="p-4 text-xs space-y-2">
@@ -655,8 +637,6 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* Classic Notification Bar */}
       {toast && (
         <div
           className={`fixed bottom-8 right-4 z-50 px-4 py-2.5 rounded-[3px] border shadow-md text-xs font-semibold ${

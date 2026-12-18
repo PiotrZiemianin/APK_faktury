@@ -40,8 +40,6 @@ export const DocumentPrintModal: React.FC<Props> = ({ doc, company, onClose, onD
 
   const isReceipt = doc.doc_type === 'PA';
   const requiresSplitPayment = doc.total_gross >= 15000 && Boolean(doc.contractor_nip);
-
-  // Group VAT rates summary table (standard Polish accounting requirement)
   const vatSummary = useMemo(() => {
     const factor = 1 - (doc.discount_percent || 0) / 100;
     const map = new Map<number, { net: number; vat: number; gross: number }>();
@@ -61,7 +59,6 @@ export const DocumentPrintModal: React.FC<Props> = ({ doc, company, onClose, onD
   return (
     <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-[#f3f5f8] border border-[#7c8a9e] rounded-[3px] max-w-4xl w-full shadow-xl overflow-hidden">
-        {/* Classic Windows Dialog Titlebar */}
         <div className="px-4 py-2 bg-[#1d467d] text-white flex items-center justify-between">
           <div className="text-xs font-bold">
             Podgląd wydruku dokumentu: {doc.doc_number} (Wizualizacja KSeF 2.0 / PDF)
@@ -156,7 +153,6 @@ export const DocumentPrintModal: React.FC<Props> = ({ doc, company, onClose, onD
                 </div>
               </div>
             ) : (
-              /* Classic Polish Invoice Layout with KSeF 2.0 QR Codes & Kwota Słownie */
               <div className="space-y-4">
                 <div className="flex justify-between items-start border-b-2 border-black pb-3 gap-4">
                   <div>
@@ -175,7 +171,7 @@ export const DocumentPrintModal: React.FC<Props> = ({ doc, company, onClose, onD
                         Miejsce i data wystawienia: <strong>{company.city}, {doc.issue_date}</strong>
                       </div>
                       <div>
-                        Termin płatności: <strong>{doc.due_date}</strong> • Sposób zapłaty:{' '}
+                        Termin płatności: <strong>{doc.due_date}</strong> | Sposób zapłaty:{' '}
                         <strong>{doc.payment_method}</strong>
                       </div>
                       {requiresSplitPayment && (
@@ -340,8 +336,6 @@ export const DocumentPrintModal: React.FC<Props> = ({ doc, company, onClose, onD
                     <strong>Uwagi do dokumentu:</strong> {doc.notes}
                   </div>
                 )}
-
-                {/* Classic Signatures Footer */}
                 <div className="grid grid-cols-2 gap-12 pt-8 text-center text-[10px] text-slate-600">
                   <div className="border-t border-dotted border-slate-500 pt-1">
                     Podpis osoby upoważnionej do wystawienia faktury ({doc.cashier_name})

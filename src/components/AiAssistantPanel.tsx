@@ -188,13 +188,12 @@ export const AiAssistantPanel: React.FC<Props> = ({
         onNavigate(result.navigateTo);
       }
     } catch (err: any) {
-      // Graceful fallback to local smart NLU if external API key fails
       const fallback = processSmartLocalAi(q, ctx);
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          text: `*(Uwaga: połączenie z zewnętrznym API ${llmConfig.provider} zwróciło błąd: ${err.message} — odpowiadam za pomocą wbudowanego silnika NLU)*\n\n${fallback.reply}`,
+          text: `*(Uwaga: połączenie z zewnętrznym API ${llmConfig.provider} zwróciło błąd: ${err.message} - odpowiadam za pomocą wbudowanego silnika NLU)*\n\n${fallback.reply}`,
         },
       ]);
     } finally {
@@ -207,7 +206,7 @@ export const AiAssistantPanel: React.FC<Props> = ({
     if (!SpeechRec) {
       const demoVoice = 'Ile mamy szlifierek Makita i jaka jest jej cena?';
       setInput(demoVoice);
-      notify('Brak mikrofonu WebSpeech — wstawiono przykładowe zapytanie głosowe.', 'info');
+      notify('Brak mikrofonu WebSpeech - wstawiono przykładowe zapytanie głosowe.', 'info');
       return;
     }
     if (listening) {
@@ -260,7 +259,7 @@ export const AiAssistantPanel: React.FC<Props> = ({
               <Cpu className="w-4 h-4" /> Konfiguracja silnika Asystenta AI
             </span>
             <button type="button" onClick={() => setShowLlmModal(false)} className="cursor-pointer">
-              ✕
+              X
             </button>
           </div>
           <div className="p-4 space-y-3">
@@ -626,7 +625,7 @@ export const AiAssistantPanel: React.FC<Props> = ({
               >
                 {data.products.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.sku} — {p.name}
+                    {p.sku} - {p.name}
                   </option>
                 ))}
               </select>

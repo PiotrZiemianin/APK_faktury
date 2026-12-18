@@ -319,7 +319,7 @@ function initSchemaAndSeed(companyId, db, company) {
     ['recovery_key', recoveryKey],
     ['offline_mode', 'false'],
     ['ksef_env', 'PRODUKCYJNE (ksef.mf.gov.pl)'],
-    ['ksef_cert_name', 'Certyfikat Kwalifikowany Pieczęci KSeF — Ważny do 2028-12-31'],
+    ['ksef_cert_name', 'Certyfikat Kwalifikowany Pieczęci KSeF - Ważny do 2028-12-31'],
     ['ksef_token', 'KSEF-TOKEN-5261040828-PROD-A91F82C4'],
     ['ksef_auto_send', 'true'],
     ['lan_mode', 'true'],
@@ -330,7 +330,7 @@ function initSchemaAndSeed(companyId, db, company) {
     db.run(`INSERT INTO settings (key, value) VALUES (?, ?)`, [k, v]);
   }
 
-  // Users covering all 4 roles from the PDF
+  // Konta startowe dla 4 grup uprawnien
   const users = [
     ['admin', 'Piotr Ziemianin', 'admin123', '1111', 'CARD-001', 'OWNER', 'Główny Administrator (Właściciel)'],
     ['kierownik', 'Bartłomiej Fiedor', 'kier123', '2222', 'CARD-002', 'MANAGER', 'Kierownik Sklepu i Magazynu'],
@@ -347,7 +347,7 @@ function initSchemaAndSeed(companyId, db, company) {
     );
   }
 
-  // Products (SKU, EAN, VAT, purchase & sale prices, multi-branch stocks, batches/serials/expiry, slow-movers, low-stock alerts)
+  // Przykładowy asortyment startowy
   const products = [
     [
       'NARZ-001',
@@ -581,7 +581,7 @@ function initSchemaAndSeed(companyId, db, company) {
     );
   }
 
-  // Contractors (B2B, DETAL, DOSTAWCA + loyalty cards + trade credit limits)
+  // Kontrahenci startowi
   const contractors = [
     [
       'B2B',
@@ -691,7 +691,7 @@ function initSchemaAndSeed(companyId, db, company) {
     );
   }
 
-  // Sales & Invoicing documents (PA, FV sent to KSeF, FV overdue, FV in offline queue, FP, FKOR pending approval, ZK, SZKIC_AI)
+  // Dokumenty sprzedazy i faktury startowe
   const docs = [
     {
       doc_number: 'FV/2026/12/001',
@@ -715,7 +715,7 @@ function initSchemaAndSeed(companyId, db, company) {
       cyclic_interval: '',
       related_doc_number: '',
       cashier_name: 'Piotr Ziemianin',
-      notes: 'Dostawa na budowę Metro Warszawa — faktura przeterminowana (do sparowania z bankiem)',
+      notes: 'Dostawa na budowę Metro Warszawa - faktura przeterminowana (do sparowania z bankiem)',
       items: [
         { sku: 'NARZ-001', name: 'Wiertarko-wkrętarka udarowa Bosch GSB 18V-55', qty: 6, unit: 'szt.', priceNet: 650, vatRate: 23 },
         { sku: 'NARZ-003', name: 'Zestaw bitów i wierteł DeWalt Extreme 100 el.', qty: 10, unit: 'kpl.', priceNet: 109.5, vatRate: 23 },
@@ -772,7 +772,7 @@ function initSchemaAndSeed(companyId, db, company) {
       cyclic_interval: '',
       related_doc_number: '',
       cashier_name: 'Anna Nowak',
-      notes: 'Wystawiono podczas chwilowej przerwy łączności — oczekuje w kolejce KSeF',
+      notes: 'Wystawiono podczas chwilowej przerwy łączności - oczekuje w kolejce KSeF',
       items: [
         { sku: 'NARZ-002', name: 'Szlifierka kątowa Makita GA5030R 125mm 720W', qty: 3, unit: 'szt.', priceNet: 260, vatRate: 23 },
       ],
@@ -829,7 +829,7 @@ function initSchemaAndSeed(companyId, db, company) {
       cyclic_interval: '',
       related_doc_number: 'FV/2026/12/002',
       cashier_name: 'Anna Nowak',
-      notes: 'Zwrot 1 szt. uszkodzonego opakowania — wymaga zatwierdzenia przez Kierownika',
+      notes: 'Zwrot 1 szt. uszkodzonego opakowania - wymaga zatwierdzenia przez Kierownika',
       items: [
         { sku: 'NARZ-002', name: 'Szlifierka kątowa Makita GA5030R 125mm 720W (Zwrot)', qty: -1, unit: 'szt.', priceNet: 260, vatRate: 23 },
       ],
@@ -885,7 +885,7 @@ function initSchemaAndSeed(companyId, db, company) {
       cyclic_interval: '',
       related_doc_number: '',
       cashier_name: 'Marek Wiśniewski',
-      notes: 'Zamówienie od klienta z rezerwacją towaru — gotowe do wydania na kasie POS',
+      notes: 'Zamówienie od klienta z rezerwacją towaru - gotowe do wydania na kasie POS',
       items: [
         { sku: 'NARZ-001', name: 'Wiertarko-wkrętarka udarowa Bosch GSB 18V-55', qty: 1, unit: 'szt.', priceNet: 650, vatRate: 23 },
         { sku: 'CHEM-001', name: 'Piana montażowa niskoprężna Soudal 750ml', qty: 2, unit: 'szt.', priceNet: 26, vatRate: 23 },
@@ -914,7 +914,7 @@ function initSchemaAndSeed(companyId, db, company) {
       cyclic_interval: '',
       related_doc_number: '',
       cashier_name: 'Asystent AI FaktuFlow',
-      notes: 'Szkic wygenerowany przez Asystenta AI — WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA',
+      notes: 'Szkic wygenerowany przez Asystenta AI - WYMAGA ZATWIERDZENIA PRZEZ CZŁOWIEKA',
       items: [
         { sku: 'NARZ-001', name: 'Wiertarko-wkrętarka udarowa Bosch GSB 18V-55', qty: 2, unit: 'szt.', priceNet: 650, vatRate: 23 },
       ],
@@ -958,7 +958,7 @@ function initSchemaAndSeed(companyId, db, company) {
     );
   }
 
-  // Warehouse docs (PZ, WZ, MM, RW)
+  // Dokumenty magazynowe startowe
   const whDocs = [
     [
       'PZ/2026/12/001',
@@ -1023,7 +1023,7 @@ function initSchemaAndSeed(companyId, db, company) {
     );
   }
 
-  // Incoming purchase invoices from KSeF waiting to be converted into PZ
+  // Faktury zakupowe z KSeF do przyjecia pod PZ
   const ksefIn = [
     [
       '7792304411-20261211-KSEF-IN-901',
@@ -1063,7 +1063,7 @@ function initSchemaAndSeed(companyId, db, company) {
     );
   }
 
-  // Finance operations (KP, KW, and unmatched incoming bank transfers ready for automatic pairing!)
+  // Operacje kasowe i bankowe
   const finOps = [
     [
       'KP/2026/12/001',
@@ -1123,7 +1123,7 @@ function initSchemaAndSeed(companyId, db, company) {
     );
   }
 
-  // Devices (POS fiscal printer, barcode scanner, payment terminal, collector)
+  // Konfiguracja urzadzen zewnetrznych
   const devices = [
     ['FISCAL_PRINTER', 'Drukarka fiskalna Posnet Thermal XL2 Online', 'COM3 (115200 bps) / LAN', 'CONNECTED', 1, '{"nipOnReceipt":true}'],
     ['BARCODE_SCANNER', 'Czytnik kodów kreskowych Zebra DS2208 2D', 'USB HID Keyboard / COM4', 'CONNECTED', 1, '{"prefix":"","suffix":"ENTER"}'],
