@@ -1,15 +1,42 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'IBM Plex Sans', 'Segoe UI Semibold', 'Segoe UI', Tahoma, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+}
+
 @layer base {
+  html {
+    font-size: 17px;
+  }
   * {
     box-sizing: border-box;
   }
   body {
-    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-    font-size: 13px;
+    font-family: 'IBM Plex Sans', 'Segoe UI Semibold', 'Segoe UI', Tahoma, Arial, sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: -0.005em;
     background-color: #dfe3e8;
-    color: #1e242b;
+    color: #182230;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     user-select: none;
+  }
+  strong,
+  b,
+  th,
+  label {
+    font-weight: 700;
+    color: #121c29;
+  }
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+    font-weight: 600;
   }
   input,
   textarea,
@@ -23,23 +50,50 @@
   select,
   textarea {
     background-color: #ffffff;
-    color: #1e242b;
+    color: #182230;
+    font-weight: 600;
   }
 }
 
-/* Classic Windows ERP Data Grid styling (Subiekt / Optima style) */
+/* Scale up utility text sizes so nothing is ever tiny or thin */
+.text-xs {
+  font-size: 14px !important;
+  line-height: 1.42 !important;
+  font-weight: 500;
+}
+.text-sm {
+  font-size: 15.5px !important;
+  line-height: 1.42 !important;
+  font-weight: 600;
+}
+.text-\[11px\] {
+  font-size: 13px !important;
+  line-height: 1.38 !important;
+  font-weight: 600;
+}
+.text-\[10px\] {
+  font-size: 12px !important;
+  line-height: 1.35 !important;
+  font-weight: 600;
+}
+
+/* Classic Windows ERP Data Grid styling — clearer, slightly larger & bolder */
 .erp-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 .erp-table thead th {
   background: linear-gradient(180deg, #eef1f5 0%, #dde3ec 100%);
-  color: #1e293b;
+  color: #142030;
   font-weight: 700;
-  border-bottom: 1px solid #b8c2cf;
-  border-right: 1px solid #cbd3de;
-  padding: 6px 9px;
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+  border-bottom: 1px solid #b0bccb;
+  border-right: 1px solid #c6cfdc;
+  padding: 8px 11px;
   text-align: left;
   position: sticky;
   top: 0;
@@ -51,23 +105,28 @@
 }
 .erp-table tbody tr {
   background-color: #ffffff;
-  border-bottom: 1px solid #e1e6ed;
+  border-bottom: 1px solid #dce2ea;
 }
 .erp-table tbody tr:nth-child(even) {
-  background-color: #f6f8fb;
+  background-color: #f5f7fb;
 }
 .erp-table tbody tr:hover {
-  background-color: #e8eff8;
+  background-color: #e6eef8;
 }
 .erp-table tbody tr.erp-row-selected {
-  background-color: #cfe0f5 !important;
-  color: #0d2547;
-  font-weight: 600;
+  background-color: #cce0f7 !important;
+  color: #0b2242;
+  font-weight: 700;
+}
+.erp-table tbody tr.erp-row-selected td {
+  color: #0b2242;
+  font-weight: 700;
 }
 .erp-table tbody td {
-  padding: 6px 9px;
-  border-right: 1px solid #e6ebf1;
-  color: #1e242b;
+  padding: 7.5px 11px;
+  border-right: 1px solid #e3e8ef;
+  color: #182230;
+  font-weight: 500;
 }
 .erp-table tbody td:last-child {
   border-right: none;
@@ -76,25 +135,30 @@
 /* Classic Windows Panel & Toolbar */
 .erp-panel {
   background-color: #ffffff;
-  border: 1px solid #b8c2cf;
+  border: 1px solid #b4bfce;
   border-radius: 3px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 .erp-panel-header {
-  background: linear-gradient(180deg, #f5f7fa 0%, #e7ecf3 100%);
-  border-bottom: 1px solid #b8c2cf;
-  padding: 6px 10px;
+  background: linear-gradient(180deg, #f5f7fa 0%, #e5ebf2 100%);
+  border-bottom: 1px solid #b4bfce;
+  padding: 8px 12px;
   font-weight: 700;
-  font-size: 12px;
-  color: #1e293b;
+  font-size: 14px;
+  color: #142030;
 }
 .erp-input {
   background-color: #ffffff;
-  border: 1px solid #9aa6b6;
-  border-radius: 2px;
-  padding: 5px 8px;
-  font-size: 12px;
-  color: #1e242b;
+  border: 1px solid #94a1b3;
+  border-radius: 3px;
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #182230;
+}
+.erp-input::placeholder {
+  color: #6b7a8f;
+  font-weight: 500;
 }
 .erp-input:focus {
   outline: none;
@@ -102,34 +166,34 @@
   box-shadow: 0 0 0 1px #1e4e8c;
 }
 .erp-btn {
-  background: linear-gradient(180deg, #ffffff 0%, #eaEEF4 100%);
-  border: 1px solid #9aa6b6;
-  border-radius: 2px;
-  color: #1e293b;
+  background: linear-gradient(180deg, #ffffff 0%, #e8edf4 100%);
+  border: 1px solid #94a1b3;
+  border-radius: 3px;
+  color: #162233;
   font-weight: 600;
-  font-size: 12px;
-  padding: 5px 10px;
+  font-size: 13.5px;
+  padding: 6px 12px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .erp-btn:hover {
-  background: linear-gradient(180deg, #f8fafd 0%, #dce4f0 100%);
-  border-color: #6b7c93;
+  background: linear-gradient(180deg, #f8fafd 0%, #dae3f0 100%);
+  border-color: #677891;
 }
 .erp-btn-primary {
   background: linear-gradient(180deg, #285ca1 0%, #1d467d 100%);
-  border: 1px solid #163763;
-  border-radius: 2px;
+  border: 1px solid #153661;
+  border-radius: 3px;
   color: #ffffff;
-  font-weight: 600;
-  font-size: 12px;
-  padding: 5px 11px;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 6px 13px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .erp-btn-primary:hover {
   background: linear-gradient(180deg, #2f68b3 0%, #214f8c 100%);
@@ -137,15 +201,15 @@
 .erp-btn-success {
   background: linear-gradient(180deg, #2f7a47 0%, #245e37 100%);
   border: 1px solid #1b4a2a;
-  border-radius: 2px;
+  border-radius: 3px;
   color: #ffffff;
-  font-weight: 600;
-  font-size: 12px;
-  padding: 5px 11px;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 6px 13px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 .erp-btn-success:hover {
   background: linear-gradient(180deg, #368a51 0%, #296b3e 100%);
@@ -153,74 +217,77 @@
 .erp-btn-danger {
   background: linear-gradient(180deg, #fdf2f2 0%, #f7dfdf 100%);
   border: 1px solid #c98a8a;
-  border-radius: 2px;
-  color: #8a2222;
-  font-weight: 600;
-  font-size: 12px;
-  padding: 5px 10px;
+  border-radius: 3px;
+  color: #841e1e;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 6px 12px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
-/* Muted status badges (easy on eyes, high legibility) */
+/* Muted status badges — clear & legible */
 .erp-badge-ok {
-  background-color: #e6f3ea;
-  border: 1px solid #9fc9ac;
-  color: #1f5932;
-  padding: 1px 6px;
-  border-radius: 2px;
-  font-size: 11px;
+  background-color: #e4f3e9;
+  border: 1px solid #96c4a4;
+  color: #1a522c;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 .erp-badge-warn {
-  background-color: #fdf3e1;
-  border: 1px solid #dfc088;
-  color: #784b08;
-  padding: 1px 6px;
-  border-radius: 2px;
-  font-size: 11px;
+  background-color: #fdf2de;
+  border: 1px solid #dbb97c;
+  color: #6e4406;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 .erp-badge-danger {
-  background-color: #fbeaea;
-  border: 1px solid #dc9e9e;
-  color: #8c2020;
-  padding: 1px 6px;
-  border-radius: 2px;
-  font-size: 11px;
+  background-color: #fbe8e8;
+  border: 1px solid #d99696;
+  color: #851c1c;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 .erp-badge-neutral {
-  background-color: #edf0f5;
-  border: 1px solid #c2cbd6;
-  color: #334155;
-  padding: 1px 6px;
-  border-radius: 2px;
-  font-size: 11px;
+  background-color: #ebeef4;
+  border: 1px solid #bcc6d4;
+  color: #263345;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 
 /* Classic Windows light scrollbars */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
 }
 ::-webkit-scrollbar-track {
   background: #ebeef3;
   border-left: 1px solid #d2d8e2;
 }
 ::-webkit-scrollbar-thumb {
-  background: #b6c0ce;
+  background: #b0bccb;
   border: 2px solid #ebeef3;
   border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a1b4;
+  background: #8e9cb0;
 }
 
 @media print {
+  html {
+    font-size: 14px;
+  }
   body * {
     visibility: hidden;
   }

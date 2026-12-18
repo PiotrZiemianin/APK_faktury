@@ -241,7 +241,7 @@ export const App: React.FC = () => {
   return (
     <div className="h-screen w-screen bg-[#dfe3e8] text-[#1e242b] flex flex-col overflow-hidden">
       {/* 1. CLASSIC WINDOWS MENU BAR */}
-      <div className="h-7 bg-[#f5f7fa] border-b border-[#c5ccd6] px-3 flex items-center justify-between text-xs select-none shrink-0">
+      <div className="h-8 bg-[#f5f7fa] border-b border-[#c5ccd6] px-3.5 flex items-center justify-between text-xs font-semibold select-none shrink-0">
         <div className="flex items-center gap-4">
           <span className="font-bold text-[#1d467d]">FaktuFlow ERP</span>
           <button
@@ -371,7 +371,7 @@ export const App: React.FC = () => {
       {/* 3. MAIN WORKSPACE: LEFT MODULE LIST + CENTER TABLES/PANELS + RIGHT SLIDE-OUT AI */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* Left Classic Module Tree */}
-        <nav className="w-56 bg-[#eef1f5] border-r border-[#b8c2cf] p-2 flex flex-col justify-between shrink-0 overflow-y-auto">
+        <nav className="w-64 bg-[#eef1f5] border-r border-[#b8c2cf] p-2.5 flex flex-col justify-between shrink-0 overflow-y-auto">
           <div>
             <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-[#475569] border-b border-[#cfd6e0] mb-1.5">
               Moduły programu
@@ -534,7 +534,7 @@ export const App: React.FC = () => {
       </div>
 
       {/* 4. CLASSIC WINDOWS STATUS BAR */}
-      <footer className="h-6 bg-[#eef1f5] border-t border-[#b8c2cf] px-3 flex items-center justify-between text-[11px] text-[#334155] shrink-0 select-none">
+      <footer className="h-7 bg-[#eef1f5] border-t border-[#b8c2cf] px-3.5 flex items-center justify-between text-[11px] text-[#263345] shrink-0 select-none">
         <div className="flex items-center gap-3 truncate">
           <span>
             Operator: <strong>{user.full_name}</strong> ({user.login})
