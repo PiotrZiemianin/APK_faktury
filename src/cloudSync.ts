@@ -6,9 +6,10 @@ export interface CloudSyncConfig {
 
 const CLOUD_CFG_KEY = 'faktuflow_cloud_sync_cfg_v1';
 
-// Publiczne parametry projektu Supabase (po uzupelnieniu dzialaja automatycznie u kazdego odwiedzajacego GitHub Pages)
-const DEFAULT_SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || '';
-const DEFAULT_SUPABASE_ANON_KEY = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '';
+const DEFAULT_SUPABASE_URL =
+  (import.meta as any).env?.VITE_SUPABASE_URL || 'https://xezlfmcxtrkcxtblsgmu.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY =
+  (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || 'sb_publishable_lfcosXFEWyrG1aV0QVG6PA_hHxSqCrq';
 
 export const SUPABASE_SETUP_SQL = `create table if not exists public.faktuflow_state (
   key text primary key,
@@ -17,7 +18,8 @@ export const SUPABASE_SETUP_SQL = `create table if not exists public.faktuflow_s
 );
 alter table public.faktuflow_state enable row level security;
 create policy "Public read write demo" on public.faktuflow_state
-  for all using (true) with check (true);`;
+  for all using (true) with check (true);
+grant select, insert, update, delete on table public.faktuflow_state to anon, authenticated;`;
 
 const channel =
   typeof window !== 'undefined' && 'BroadcastChannel' in window
@@ -26,8 +28,40 @@ const channel =
 
 const listeners = new Set<() => void>();
 let lastKnownRemoteStamp = '';
+let initialHydrationPromise: Promise<void> | null = null;
+let cloudconfirmedEmpty = false;
+
+function buildHeaders(anonKey: string, json = false): Record<string, string> {
+  const h: Record<string, string> = {
+    apikey: anonKey,
+  };
+  if (anonKey.startsWith('eyJ')) {
+    h.Authorization = `Bearer ${anonKey}`;
+  }
+  if (json) {
+    h['Content-Type'] = 'application/json';
+  }
+  return h;
+}
 
 export function getCloudConfig(): CloudSyncConfig {
+  try {
+    const raw = localStorage.getItem(CLOUD_CFG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.disabledExplicitly) {
+        return { supabaseUrl: '', supabaseAnonKey: '', enabled: false };
+      }
+      if (parsed.supabaseUrl && parsed.supabaseAnonKey) {
+        return {
+          supabaseUrl: String(parsed.supabaseUrl).replace(/\/+$/, ''),
+          supabaseAnonKey: String(parsed.supabaseAnonKey).trim(),
+          enabled: true,
+        };
+      }
+    }
+  } catch {}
+
   if (DEFAULT_SUPABASE_URL && DEFAULT_SUPABASE_ANON_KEY) {
     return {
       supabaseUrl: DEFAULT_SUPABASE_URL.replace(/\/+$/, ''),
@@ -35,31 +69,25 @@ export function getCloudConfig(): CloudSyncConfig {
       enabled: true,
     };
   }
-  try {
-    const raw = localStorage.getItem(CLOUD_CFG_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        supabaseUrl: String(parsed.supabaseUrl || '').replace(/\/+$/, ''),
-        supabaseAnonKey: String(parsed.supabaseAnonKey || '').trim(),
-        enabled: Boolean(parsed.supabaseUrl && parsed.supabaseAnonKey),
-      };
-    }
-  } catch {}
   return { supabaseUrl: '', supabaseAnonKey: '', enabled: false };
 }
 
 export function saveCloudConfig(url: string, anonKey: string) {
   const cleanUrl = url.trim().replace(/\/+$/, '');
   const cleanKey = anonKey.trim();
+  if (!cleanUrl || !cleanKey) {
+    localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ disabledExplicitly: true }));
+    return;
+  }
   localStorage.setItem(
     CLOUD_CFG_KEY,
     JSON.stringify({
       supabaseUrl: cleanUrl,
       supabaseAnonKey: cleanKey,
-      enabled: Boolean(cleanUrl && cleanKey),
+      enabled: true,
     })
   );
+  initialHydrationPromise = null;
 }
 
 export function subscribeLiveDatabaseUpdates(cb: () => void): () => void {
@@ -92,7 +120,7 @@ export function notifyLocalWrite(storageKey: string, jsonValue: string) {
   void pushKeyToCloud(storageKey, jsonValue);
 }
 
-async function pushKeyToCloud(key: string, jsonValue: string): Promise<void> {
+export async function pushKeyToCloud(key: string, jsonValue: string): Promise<void> {
   const cfg = getCloudConfig();
   if (!cfg.enabled) return;
   try {
@@ -101,9 +129,7 @@ async function pushKeyToCloud(key: string, jsonValue: string): Promise<void> {
     await fetch(`${cfg.supabaseUrl}/rest/v1/faktuflow_state?on_conflict=key`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        apikey: cfg.supabaseAnonKey,
-        Authorization: `Bearer ${cfg.supabaseAnonKey}`,
+        ...buildHeaders(cfg.supabaseAnonKey, true),
         Prefer: 'resolution=merge-duplicates',
       },
       body: JSON.stringify({
@@ -115,15 +141,48 @@ async function pushKeyToCloud(key: string, jsonValue: string): Promise<void> {
   } catch {}
 }
 
+export async function ensureCloudHydrated(): Promise<void> {
+  const cfg = getCloudConfig();
+  if (!cfg.enabled) return;
+  if (!initialHydrationPromise) {
+    initialHydrationPromise = (async () => {
+      try {
+        const res = await fetch(
+          `${cfg.supabaseUrl}/rest/v1/faktuflow_state?select=key,payload,updated_at`,
+          { headers: buildHeaders(cfg.supabaseAnonKey) }
+        );
+        if (!res.ok) return;
+        const rows: { key: string; payload: any; updated_at: string }[] = await res.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          cloudconfirmedEmpty = false;
+          for (const row of rows) {
+            if (row.key && row.payload) {
+              localStorage.setItem(row.key, JSON.stringify(row.payload));
+            }
+          }
+        } else if (Array.isArray(rows) && rows.length === 0) {
+          cloudconfirmedEmpty = true;
+        }
+      } catch {}
+    })();
+  }
+  await initialHydrationPromise;
+}
+
+export function shouldSeedCloudOnFirstBoot(): boolean {
+  return cloudconfirmedEmpty;
+}
+
+export function markCloudSeeded() {
+  cloudconfirmedEmpty = false;
+}
+
 export async function pullAllFromCloud(): Promise<boolean> {
   const cfg = getCloudConfig();
   if (!cfg.enabled) return false;
   try {
     const res = await fetch(`${cfg.supabaseUrl}/rest/v1/faktuflow_state?select=key,payload,updated_at`, {
-      headers: {
-        apikey: cfg.supabaseAnonKey,
-        Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-      },
+      headers: buildHeaders(cfg.supabaseAnonKey),
     });
     if (!res.ok) return false;
     const rows: { key: string; payload: any; updated_at: string }[] = await res.json();
@@ -156,21 +215,17 @@ export async function testAndInitCloudConnection(url: string, anonKey: string): 
   const cleanUrl = url.trim().replace(/\/+$/, '');
   const cleanKey = anonKey.trim();
   const res = await fetch(`${cleanUrl}/rest/v1/faktuflow_state?select=key&limit=5`, {
-    headers: {
-      apikey: cleanKey,
-      Authorization: `Bearer ${cleanKey}`,
-    },
+    headers: buildHeaders(cleanKey),
   });
   if (!res.ok) {
     const txt = await res.text();
     throw new Error(
-      `Nie udało się połączyć z tabelą faktuflow_state (HTTP ${res.status}). Upewnij się, że wkleiłeś zapytanie SQL tworzące tabelę w Supabase SQL Editor. Szczegóły: ${txt.slice(0, 120)}`
+      `Brak dostępu do tabeli faktuflow_state (HTTP ${res.status}). Wklej zapytanie SQL (wraz z linijką GRANT) w Supabase SQL Editor. Szczegóły: ${txt.slice(0, 120)}`
     );
   }
 
   saveCloudConfig(cleanUrl, cleanKey);
 
-  // Jesli chmura jest jeszcze pusta, wyslij biezacy stan lokalny jako punkt startowy
   const existing = await res.json();
   if (Array.isArray(existing) && existing.length === 0) {
     for (let i = 0; i < localStorage.length; i++) {

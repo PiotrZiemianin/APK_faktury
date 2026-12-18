@@ -1,4 +1,10 @@
-import { notifyLocalWrite } from './cloudSync';
+import {
+  ensureCloudHydrated,
+  markCloudSeeded,
+  notifyLocalWrite,
+  pushKeyToCloud,
+  shouldSeedCloudOnFirstBoot,
+} from './cloudSync';
 import {
   BackupEntry,
   BootstrapData,
@@ -808,7 +814,11 @@ function createSeedDb(company: CompanyInfo): StoredCompanyDb {
 function loadCompanies(): CompanyInfo[] {
   const raw = localStorage.getItem(STORAGE_COMPANIES_KEY);
   if (!raw) {
-    localStorage.setItem(STORAGE_COMPANIES_KEY, JSON.stringify(DEFAULT_COMPANIES));
+    const seeded = JSON.stringify(DEFAULT_COMPANIES);
+    localStorage.setItem(STORAGE_COMPANIES_KEY, seeded);
+    if (shouldSeedCloudOnFirstBoot()) {
+      void pushKeyToCloud(STORAGE_COMPANIES_KEY, seeded);
+    }
     return DEFAULT_COMPANIES;
   }
   return JSON.parse(raw);
@@ -827,7 +837,12 @@ function loadDb(companyId: string): { db: StoredCompanyDb; company: CompanyInfo 
   const raw = localStorage.getItem(key);
   if (!raw) {
     const seeded = createSeedDb(company);
-    localStorage.setItem(key, JSON.stringify(seeded));
+    const str = JSON.stringify(seeded);
+    localStorage.setItem(key, str);
+    if (shouldSeedCloudOnFirstBoot()) {
+      void pushKeyToCloud(key, str);
+      markCloudSeeded();
+    }
     return { db: seeded, company };
   }
   return { db: JSON.parse(raw), company };
@@ -862,6 +877,7 @@ function nextNum(existing: string[], prefix: string) {
 export function createBrowserBackend(getCtx: () => { companyId: string; user: UserAccount | null }) {
   return {
     async getCompanies() {
+      await ensureCloudHydrated();
       return {
         companies: loadCompanies(),
         lanIps: [window.location.hostname || 'github-pages-web'],
@@ -889,6 +905,7 @@ export function createBrowserBackend(getCtx: () => { companyId: string; user: Us
     },
 
     async getLoginUsers(companyId: string) {
+      await ensureCloudHydrated();
       const { db, company } = loadDb(companyId);
       const users = db.users
         .filter((u) => u.active === 1)
@@ -972,6 +989,7 @@ export function createBrowserBackend(getCtx: () => { companyId: string; user: Us
     },
 
     async getBootstrap(): Promise<BootstrapData> {
+      await ensureCloudHydrated();
       const { companyId, user } = getCtx();
       const role = user?.role || 'OWNER';
       const isOperational = role === 'CASHIER' || role === 'WAREHOUSE';

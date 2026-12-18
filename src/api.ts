@@ -22,6 +22,15 @@ let webModeForced =
   window.location.protocol === 'https:';
 
 let serverChecked = false;
+let preferSharedCloudOnDesktop = false;
+
+export function setPreferSharedCloud(val: boolean) {
+  preferSharedCloudOnDesktop = val;
+}
+
+export function getPreferSharedCloud() {
+  return preferSharedCloudOnDesktop;
+}
 
 const browserDb = createBrowserBackend(() => ({
   companyId: activeCompanyId,
@@ -29,7 +38,7 @@ const browserDb = createBrowserBackend(() => ({
 }));
 
 export function isWebStandaloneMode() {
-  return webModeForced;
+  return webModeForced || preferSharedCloudOnDesktop;
 }
 
 export function setServerUrl(url: string) {
@@ -48,7 +57,7 @@ export function setSessionContext(companyId: string, user: UserAccount | null) {
 }
 
 async function shouldUseWebBackend(): Promise<boolean> {
-  if (webModeForced) return true;
+  if (webModeForced || preferSharedCloudOnDesktop) return true;
   if (serverChecked) return webModeForced;
 
   try {
