@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bot,
   Boxes,
+  Cloud,
   CreditCard,
   FileCheck2,
   HelpCircle,
@@ -17,7 +18,15 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { api, setSessionContext } from './api';
+import { api, isWebStandaloneMode, setSessionContext } from './api';
+import {
+  getCloudConfig,
+  pullAllFromCloud,
+  saveCloudConfig,
+  subscribeLiveDatabaseUpdates,
+  SUPABASE_SETUP_SQL,
+  testAndInitCloudConnection,
+} from './cloudSync';
 import { AdminSection } from './components/AdminSection';
 import { AiAssistantPanel } from './components/AiAssistantPanel';
 import { ContractorsSection } from './components/ContractorsSection';
@@ -94,6 +103,10 @@ export const App: React.FC = () => {
   const [showShiftModal, setShowShiftModal] = useState(false);
   const [shiftPin, setShiftPin] = useState('');
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const [showCloudModal, setShowCloudModal] = useState(false);
+  const [cloudUrl, setCloudUrl] = useState(() => getCloudConfig().supabaseUrl);
+  const [cloudKey, setCloudKey] = useState(() => getCloudConfig().supabaseAnonKey);
+  const [cloudActive, setCloudActive] = useState(() => getCloudConfig().enabled);
   const [insertSignal, setInsertSignal] = useState(0);
   const [clock, setClock] = useState(() => new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }));
 
@@ -119,9 +132,29 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (company && user) {
-      refreshData().catch((e) => notify(e.message, 'error'));
+      void pullAllFromCloud().then(() => refreshData()).catch((e) => notify(e.message, 'error'));
     }
   }, [company, user, refreshData, notify]);
+
+  useEffect(() => {
+    void pullAllFromCloud();
+    const unsub = subscribeLiveDatabaseUpdates(() => {
+      if (company && user) {
+        refreshData().catch(() => {});
+      }
+    });
+    const pollTimer = setInterval(async () => {
+      if (isWebStandaloneMode()) {
+        await pullAllFromCloud();
+      } else if (company && user) {
+        refreshData().catch(() => {});
+      }
+    }, 4000);
+    return () => {
+      unsub();
+      clearInterval(pollTimer);
+    };
+  }, [company, user, refreshData]);
   useEffect(() => {
     if (!user || !company) return;
     const allowed = ROLE_ALLOWED_SECTIONS[user.role];
@@ -277,6 +310,15 @@ export const App: React.FC = () => {
             className="hover:text-[#1d467d] flex items-center gap-1 cursor-pointer"
           >
             <Keyboard className="w-3.5 h-3.5" /> Skróty klawiszowe
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCloudModal(true)}
+            className={`hover:text-[#1d467d] flex items-center gap-1 cursor-pointer ${
+              cloudActive ? 'text-[#1f5932] font-bold' : ''
+            }`}
+          >
+            <Cloud className="w-3.5 h-3.5" /> {cloudActive ? 'Chmura Online: Aktywna' : 'Baza w chmurze (Live)'}
           </button>
         </div>
         <div className="text-[11px] text-[#475569] hidden sm:block">
@@ -580,6 +622,91 @@ export const App: React.FC = () => {
           </form>
         </div>
       )}
+      {showCloudModal && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-lg w-full shadow-lg overflow-hidden text-xs">
+            <div className="bg-[#1d467d] text-white px-4 py-2 font-bold flex justify-between">
+              <span>Wspólna baza danych w chmurze (synchronizacja na żywo)</span>
+              <button type="button" onClick={() => setShowCloudModal(false)} className="cursor-pointer">
+                X
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="p-2.5 bg-[#f4f6f9] border border-[#cbd3de] text-[#334155]">
+                Po podpięciu darmowego projektu <strong>Supabase</strong> wszystkie dodane faktury, kontrahenci i stany magazynowe zapisują się we wspólnej bazie online i aktualizują co 4 sekundy na każdym komputerze.
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">1. Wklej raz w Supabase (SQL Editor -&gt; Run):</label>
+                <pre className="p-2 bg-[#f8fafc] border border-[#cbd3de] font-mono text-[11px] overflow-x-auto select-all">
+                  {SUPABASE_SETUP_SQL}
+                </pre>
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">2. Project URL (z Supabase Settings -&gt; API):</label>
+                <input
+                  type="text"
+                  value={cloudUrl}
+                  onChange={(e) => setCloudUrl(e.target.value)}
+                  placeholder="https://twoj-projekt.supabase.co"
+                  className="erp-input w-full font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">3. Klucz publiczny anon public:</label>
+                <input
+                  type="text"
+                  value={cloudKey}
+                  onChange={(e) => setCloudKey(e.target.value)}
+                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                  className="erp-input w-full font-mono"
+                />
+              </div>
+              <div className="flex justify-between items-center pt-2 border-t border-[#e1e6ed]">
+                {cloudActive ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      saveCloudConfig('', '');
+                      setCloudUrl('');
+                      setCloudKey('');
+                      setCloudActive(false);
+                      notify('Odłączono bazę chmurową - powrót do zapisu lokalnego.', 'info');
+                    }}
+                    className="erp-btn-danger"
+                  >
+                    Odłącz chmurę
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setShowCloudModal(false)} className="erp-btn">
+                    Zamknij
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const msg = await testAndInitCloudConnection(cloudUrl, cloudKey);
+                        setCloudActive(true);
+                        await refreshData();
+                        setShowCloudModal(false);
+                        notify(msg, 'success');
+                      } catch (err: any) {
+                        notify(err.message, 'error');
+                      }
+                    }}
+                    className="erp-btn-primary"
+                  >
+                    Połącz i synchronizuj na żywo
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showShortcutsHelp && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">

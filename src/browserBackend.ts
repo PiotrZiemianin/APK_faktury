@@ -1,3 +1,4 @@
+import { notifyLocalWrite } from './cloudSync';
 import {
   BackupEntry,
   BootstrapData,
@@ -814,7 +815,9 @@ function loadCompanies(): CompanyInfo[] {
 }
 
 function saveCompanies(list: CompanyInfo[]) {
-  localStorage.setItem(STORAGE_COMPANIES_KEY, JSON.stringify(list));
+  const raw = JSON.stringify(list);
+  localStorage.setItem(STORAGE_COMPANIES_KEY, raw);
+  notifyLocalWrite(STORAGE_COMPANIES_KEY, raw);
 }
 
 function loadDb(companyId: string): { db: StoredCompanyDb; company: CompanyInfo } {
@@ -831,7 +834,10 @@ function loadDb(companyId: string): { db: StoredCompanyDb; company: CompanyInfo 
 }
 
 function saveDb(companyId: string, db: StoredCompanyDb) {
-  localStorage.setItem(STORAGE_DB_PREFIX + companyId, JSON.stringify(db));
+  const key = STORAGE_DB_PREFIX + companyId;
+  const raw = JSON.stringify(db);
+  localStorage.setItem(key, raw);
+  notifyLocalWrite(key, raw);
 }
 
 function genKsef(nip: string) {
