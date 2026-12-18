@@ -1,6 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Building,
   CheckCircle2,
   CloudUpload,
   Download,
@@ -12,14 +11,16 @@ import {
   Printer,
   RefreshCw,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import { api, downloadTextFile } from '../api';
+import { verifyWhiteListVat, WhiteListVatCheck } from '../polishErpHelpers';
 import { BootstrapData, SalesDocument, UserAccount } from '../types';
 
 interface Props {
   data: BootstrapData;
   user: UserAccount;
-  openCreatorOnMount?: boolean;
+  insertTrigger?: number;
   onRefresh: () => Promise<void>;
   onPrintDoc: (doc: SalesDocument) => void;
   notify: (msg: string, type?: 'success' | 'error' | 'info') => void;
@@ -28,7 +29,7 @@ interface Props {
 export const InvoicingKsefSection: React.FC<Props> = ({
   data,
   user,
-  openCreatorOnMount = false,
+  insertTrigger = 0,
   onRefresh,
   onPrintDoc,
   notify,
@@ -39,9 +40,9 @@ export const InvoicingKsefSection: React.FC<Props> = ({
     data.documents.find((d) => d.doc_type !== 'PA')?.id || null
   );
   const [xmlPreview, setXmlPreview] = useState<{ docNum: string; xml: string } | null>(null);
-  const [showCreator, setShowCreator] = useState<boolean>(openCreatorOnMount);
+  const [showCreator, setShowCreator] = useState<boolean>(false);
+  const [whiteListResult, setWhiteListResult] = useState<WhiteListVatCheck | null>(null);
 
-  // Invoice Creator Form with GUS NIP lookup
   const [form, setForm] = useState({
     doc_type: 'FV' as 'FV' | 'FP' | 'FKOR' | 'FCYK' | 'FZAL',
     nip: '5260200995',
@@ -60,6 +61,12 @@ export const InvoicingKsefSection: React.FC<Props> = ({
   });
 
   const isReadOnly = user.role === 'ACCOUNTANT';
+
+  useEffect(() => {
+    if (insertTrigger > 0 && !isReadOnly) {
+      setShowCreator(true);
+    }
+  }, [insertTrigger, isReadOnly]);
 
   const invoices = useMemo(() => {
     return data.documents.filter((d) => {
@@ -88,11 +95,27 @@ export const InvoicingKsefSection: React.FC<Props> = ({
         contractor_name: res.data.name,
         address: `${res.data.address}, ${res.data.postal_code} ${res.data.city}`,
       }));
-      notify(`Pobrano dane z bazy ${res.source}: ${res.data.name}`, 'success');
+      notify(`Pobrano dane z rejestru ${res.source}: ${res.data.name}`, 'success');
     } catch (err: any) {
       notify(err.message, 'error');
     }
   };
+
+  const handleWhiteListCheck = () => {
+    try {
+      const check = verifyWhiteListVat(form.nip);
+      setWhiteListResult(check);
+      notify(`Biała Lista VAT MF: Podatnik CZYNNY (ID: ${check.requestId})`, 'success');
+    } catch (err: any) {
+      notify(err.message, 'error');
+    }
+  };
+
+  const estimatedGross = useMemo(() => {
+    const prod = data.products.find((p) => p.sku === form.sku);
+    if (!prod) return 0;
+    return Number(form.qty) * prod.sale_price_gross * (1 - (form.discount_percent || 0) / 100);
+  }, [data.products, form.sku, form.qty, form.discount_percent]);
 
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,6 +123,10 @@ export const InvoicingKsefSection: React.FC<Props> = ({
     if (!prod) return;
     try {
       const existingContractor = data.contractors.find((c) => c.nip && c.nip === form.nip.replace(/\D/g, ''));
+      const mppNote =
+        estimatedGross >= 15000 ? 'Mechanizm Podzielonej Płatności (Split Payment)' : '';
+      const combinedNotes = [form.notes, mppNote].filter(Boolean).join(' | ');
+
       const res = await api.createDocument({
         doc_type: form.doc_type,
         contractor_id: existingContractor?.id || null,
@@ -110,7 +137,7 @@ export const InvoicingKsefSection: React.FC<Props> = ({
         payment_method: form.payment_method,
         payment_status: form.payment_status,
         cyclic_interval: form.doc_type === 'FCYK' ? form.cyclic_interval : '',
-        notes: form.notes,
+        notes: combinedNotes,
         items: [
           {
             sku: prod.sku,
@@ -129,17 +156,9 @@ export const InvoicingKsefSection: React.FC<Props> = ({
 
       await onRefresh();
       setShowCreator(false);
+      setWhiteListResult(null);
       setSelectedId(res.document.id);
-      notify(
-        `Wystawiono dokument ${res.document.doc_number} (${
-          res.document.ksef_status === 'SENT'
-            ? `KSeF: ${res.document.ksef_number}`
-            : res.document.ksef_status === 'OFFLINE_QUEUE'
-            ? 'Dodano do kolejki offline KSeF'
-            : 'Zapisano'
-        })`,
-        'success'
-      );
+      notify(`Zarejestrowano fakturę ${res.document.doc_number}`, 'success');
     } catch (err: any) {
       notify(err.message, 'error');
     }
@@ -150,7 +169,7 @@ export const InvoicingKsefSection: React.FC<Props> = ({
       const res = await api.getKsefXml(doc.id);
       if (download) {
         downloadTextFile(`KSeF_FA2_${doc.doc_number.replace(/\//g, '_')}.xml`, res.xml, 'application/xml');
-        notify('Pobrano plik ustrukturyzowany FA(2) XML KSeF.', 'success');
+        notify('Zapisano strukturę FA(2) XML KSeF.', 'success');
       } else {
         setXmlPreview({ docNum: doc.doc_number, xml: res.xml });
       }
@@ -160,31 +179,27 @@ export const InvoicingKsefSection: React.FC<Props> = ({
   };
 
   return (
-    <div className="h-full flex flex-col gap-3">
-      {/* Top KSeF Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="h-full flex flex-col gap-2">
+      {/* Classic Sub-toolbar */}
+      <div className="erp-panel px-3 py-1.5 bg-[#f5f7fa] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setTab('OUTGOING')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              tab === 'OUTGOING' ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-300'
-            }`}
+            className={tab === 'OUTGOING' ? 'erp-btn-primary' : 'erp-btn'}
           >
-            <FileCheck2 className="w-4 h-4" /> Faktury Sprzedaży, Proformy, Cykliczne i KSeF ({invoices.length})
+            <FileCheck2 className="w-3.5 h-3.5" /> Rejestr Faktur Sprzedaży i KSeF 2.0 ({invoices.length})
           </button>
           <button
             type="button"
             onClick={() => setTab('INCOMING_KSEF')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              tab === 'INCOMING_KSEF' ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300'
-            }`}
+            className={tab === 'INCOMING_KSEF' ? 'erp-btn-primary' : 'erp-btn'}
           >
-            <Download className="w-4 h-4" /> Odbiór Faktur Zakupowych z KSeF pod PZ ({data.ksefIncoming.length})
+            <Download className="w-3.5 h-3.5" /> Faktury Zakupowe z KSeF → Dokumenty PZ ({data.ksefIncoming.length})
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {offlineQueueCount > 0 && (
             <button
               type="button"
@@ -192,37 +207,32 @@ export const InvoicingKsefSection: React.FC<Props> = ({
                 try {
                   const r = await api.flushKsefQueue();
                   await onRefresh();
-                  notify(`Wysłano ${r.sentCount} faktur z kolejki awaryjnej do KSeF i pobrano UPO!`, 'success');
+                  notify(`Wysłano ${r.sentCount} faktur z kolejki Offline24 do KSeF i pobrano UPO.`, 'success');
                 } catch (err: any) {
                   notify(err.message, 'error');
                 }
               }}
-              className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="erp-btn !bg-[#fdf3e1] !border-[#dfc088] !text-[#784b08]"
             >
-              <RefreshCw className="w-3.5 h-3.5" /> Wyślij kolejkę offline do KSeF ({offlineQueueCount})
+              <RefreshCw className="w-3.5 h-3.5" /> Wyślij kolejkę Offline24 do KSeF ({offlineQueueCount})
             </button>
           )}
           {!isReadOnly && (
-            <button
-              type="button"
-              onClick={() => setShowCreator(true)}
-              className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <FilePlus2 className="w-4 h-4" /> Wystaw Fakturę (GUS + KSeF)
+            <button type="button" onClick={() => setShowCreator(true)} className="erp-btn-primary">
+              <FilePlus2 className="w-3.5 h-3.5" /> [Ins] Wystaw Fakturę (GUS / Biała Lista / KSeF)
             </button>
           )}
         </div>
       </div>
 
       {tab === 'OUTGOING' ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          {/* Upper Table */}
-          <div className="flex-[3] min-h-0 bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden">
-            <div className="p-3 border-b border-slate-800 flex flex-wrap items-center gap-1.5">
+        <div className="flex-1 min-h-0 flex flex-col gap-2">
+          <div className="flex-[3] min-h-0 erp-panel flex flex-col overflow-hidden">
+            <div className="p-2 bg-[#f5f7fa] border-b border-[#b8c2cf] flex flex-wrap items-center gap-1">
               {[
-                ['ALL', 'Wszystkie faktury'],
+                ['ALL', 'Wszystkie dokumenty'],
                 ['FV', 'Faktury VAT'],
-                ['FP', 'Proforma'],
+                ['FP', 'Proformy'],
                 ['FKOR', 'Korekty'],
                 ['FCYK', 'Faktury cykliczne'],
                 ['FZAL', 'Zaliczkowe'],
@@ -231,9 +241,7 @@ export const InvoicingKsefSection: React.FC<Props> = ({
                   key={code}
                   type="button"
                   onClick={() => setTypeFilter(code)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                    typeFilter === code ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400 hover:text-white'
-                  }`}
+                  className={typeFilter === code ? 'erp-btn-primary !py-1' : 'erp-btn !py-1'}
                 >
                   {label}
                 </button>
@@ -241,17 +249,18 @@ export const InvoicingKsefSection: React.FC<Props> = ({
             </div>
 
             <div className="flex-1 overflow-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-950 text-slate-400 sticky top-0">
+              <table className="erp-table">
+                <thead>
                   <tr>
-                    <th className="p-2.5">Numer faktury</th>
-                    <th className="p-2.5">Typ</th>
-                    <th className="p-2.5">Nabywca</th>
-                    <th className="p-2.5">NIP</th>
-                    <th className="p-2.5">Wystawiono</th>
-                    <th className="p-2.5 text-right">Brutto</th>
-                    <th className="p-2.5">Status KSeF</th>
-                    <th className="p-2.5">Numer KSeF / UPO</th>
+                    <th>Numer dokumentu</th>
+                    <th>Typ</th>
+                    <th>Kontrahent (Nabywca)</th>
+                    <th>NIP</th>
+                    <th>Data wystawienia</th>
+                    <th className="text-right">Netto</th>
+                    <th className="text-right">Brutto</th>
+                    <th>Status KSeF 2.0</th>
+                    <th>Numer referencyjny KSeF</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -261,43 +270,33 @@ export const InvoicingKsefSection: React.FC<Props> = ({
                       <tr
                         key={inv.id}
                         onClick={() => setSelectedId(inv.id)}
-                        className={`border-b border-slate-800/70 cursor-pointer ${
-                          active ? 'bg-indigo-600/20 text-white' : 'hover:bg-slate-800/40 text-slate-300'
-                        }`}
+                        onDoubleClick={() => onPrintDoc(inv)}
+                        className={`cursor-pointer ${active ? 'erp-row-selected' : ''}`}
                       >
-                        <td className="p-2.5 font-mono font-bold">{inv.doc_number}</td>
-                        <td className="p-2.5">
-                          <span className="px-2 py-0.5 rounded bg-slate-800 font-bold">{inv.doc_type}</span>
+                        <td className="font-mono font-bold">{inv.doc_number}</td>
+                        <td>
+                          <span className="erp-badge-neutral">{inv.doc_type}</span>
                         </td>
-                        <td className="p-2.5 font-medium">{inv.contractor_name}</td>
-                        <td className="p-2.5 font-mono text-slate-400">{inv.contractor_nip || '–'}</td>
-                        <td className="p-2.5">{inv.issue_date}</td>
-                        <td className="p-2.5 text-right font-bold">{inv.total_gross.toFixed(2)} zł</td>
-                        <td className="p-2.5">
+                        <td>{inv.contractor_name}</td>
+                        <td className="font-mono text-[#475569]">{inv.contractor_nip || '—'}</td>
+                        <td>{inv.issue_date}</td>
+                        <td className="text-right">{inv.total_net.toFixed(2)} zł</td>
+                        <td className="text-right font-bold">{inv.total_gross.toFixed(2)} zł</td>
+                        <td>
                           {inv.status === 'SZKIC_AI' ? (
-                            <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold">
-                              SZKIC AI — DO AKCEPTACJI
-                            </span>
+                            <span className="erp-badge-warn">Szkic AI — do zatwierdzenia</span>
                           ) : inv.status === 'PENDING_APPROVAL' ? (
-                            <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
-                              WYMAGA ZGODY KIEROWNIKA
-                            </span>
+                            <span className="erp-badge-warn">Wymaga akceptacji Kierownika</span>
                           ) : inv.ksef_status === 'SENT' ? (
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
-                              PRZYJĘTO W KSeF (UPO)
-                            </span>
+                            <span className="erp-badge-ok">Przyjęto w KSeF (UPO)</span>
                           ) : inv.ksef_status === 'OFFLINE_QUEUE' ? (
-                            <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
-                              W KOLEJCE OFFLINE
-                            </span>
+                            <span className="erp-badge-warn">Kolejka Offline24 (2x QR)</span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-bold">
-                              {inv.ksef_status}
-                            </span>
+                            <span className="erp-badge-neutral">{inv.ksef_status}</span>
                           )}
                         </td>
-                        <td className="p-2.5 font-mono text-[11px] text-emerald-400">
-                          {inv.ksef_number || 'Oczekuje'}
+                        <td className="font-mono text-[11px] text-[#1f5932]">
+                          {inv.ksef_number || 'Oczekuje na nadanie'}
                         </td>
                       </tr>
                     );
@@ -307,370 +306,390 @@ export const InvoicingKsefSection: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Lower Details Pane */}
-          <div className="flex-[2] min-h-0 bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-y-auto text-xs">
-            {selectedInvoice && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-                  <div>
-                    <div className="text-sm font-bold text-white">
-                      {selectedInvoice.doc_number} — {selectedInvoice.contractor_name}
-                    </div>
-                    <div className="text-slate-400">
-                      {selectedInvoice.ksef_number
-                        ? `Numer KSeF: ${selectedInvoice.ksef_number} • UPO: ${selectedInvoice.ksef_upo}`
-                        : 'Dokument nie posiada jeszcze nadanego numeru KSeF'}
-                      {selectedInvoice.cyclic_interval && ` • Harmonogram: ${selectedInvoice.cyclic_interval}`}
-                      {selectedInvoice.email_sent_at && ` • Wysłano PDF e-mailem: ${selectedInvoice.email_sent_at}`}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!isReadOnly && selectedInvoice.status !== 'APPROVED' && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            const r = await api.approveDocument(selectedInvoice.id);
-                            await onRefresh();
-                            notify(`Zatwierdzono dokument jako ${r.docNumber}`, 'success');
-                          } catch (err: any) {
-                            notify(err.message, 'error');
-                          }
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1 cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Zatwierdź przez człowieka
-                      </button>
-                    )}
-
-                    {!isReadOnly &&
-                      selectedInvoice.status === 'APPROVED' &&
-                      selectedInvoice.ksef_status !== 'SENT' &&
-                      selectedInvoice.doc_type !== 'FP' && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const r = await api.sendToKsef(selectedInvoice.id);
-                            await onRefresh();
-                            notify(
-                              r.queued ? r.message! : `Wysłano do KSeF! Nadano numer ${r.ksefNumber}`,
-                              r.queued ? 'info' : 'success'
-                            );
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <CloudUpload className="w-3.5 h-3.5" /> Wyślij do KSeF i pobierz UPO
-                        </button>
-                      )}
-
+          {/* Lower Details */}
+          <div className="flex-[2] min-h-0 erp-panel flex flex-col overflow-hidden">
+            <div className="erp-panel-header flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Szczegóły faktury: {selectedInvoice ? `${selectedInvoice.doc_number} — ${selectedInvoice.contractor_name}` : '—'}
+              </span>
+              {selectedInvoice && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {!isReadOnly && selectedInvoice.status !== 'APPROVED' && (
                     <button
                       type="button"
-                      onClick={() => handleViewXml(selectedInvoice, false)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 font-semibold flex items-center gap-1 cursor-pointer"
-                    >
-                      <FileCode2 className="w-3.5 h-3.5" /> Podgląd FA(2) XML
-                    </button>
-
-                    {!isReadOnly && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await api.sendInvoiceEmail(selectedInvoice.id, 'faktury@klient-b2b.pl');
+                      onClick={async () => {
+                        try {
+                          const r = await api.approveDocument(selectedInvoice.id);
                           await onRefresh();
-                          notify(`Wysłano e-fakturę PDF ${selectedInvoice.doc_number} na e-mail klienta.`, 'success');
+                          notify(`Zatwierdzono dokument: ${r.docNumber}`, 'success');
+                        } catch (err: any) {
+                          notify(err.message, 'error');
+                        }
+                      }}
+                      className="erp-btn-success !py-1"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Zatwierdź dokument
+                    </button>
+                  )}
+
+                  {!isReadOnly &&
+                    selectedInvoice.status === 'APPROVED' &&
+                    selectedInvoice.ksef_status !== 'SENT' &&
+                    selectedInvoice.doc_type !== 'FP' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const r = await api.sendToKsef(selectedInvoice.id);
+                          await onRefresh();
+                          notify(
+                            r.queued ? r.message! : `Przesłano do KSeF! Numer: ${r.ksefNumber}`,
+                            r.queued ? 'info' : 'success'
+                          );
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold flex items-center gap-1 cursor-pointer"
+                        className="erp-btn-primary !py-1"
                       >
-                        <Mail className="w-3.5 h-3.5" /> Wyślij PDF na e-mail
+                        <CloudUpload className="w-3.5 h-3.5" /> Wyślij do KSeF i pobierz UPO
                       </button>
                     )}
 
+                  <button
+                    type="button"
+                    onClick={() => handleViewXml(selectedInvoice, false)}
+                    className="erp-btn !py-1"
+                  >
+                    <FileCode2 className="w-3.5 h-3.5 text-[#1d467d]" /> Struktura XML FA(2)
+                  </button>
+
+                  {!isReadOnly && (
                     <button
                       type="button"
-                      onClick={() => onPrintDoc(selectedInvoice)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold flex items-center gap-1 cursor-pointer"
+                      onClick={async () => {
+                        await api.sendInvoiceEmail(selectedInvoice.id, 'faktury@kontrahent.pl');
+                        await onRefresh();
+                        notify(`Wysłano wizualizację PDF na e-mail klienta.`, 'success');
+                      }}
+                      className="erp-btn !py-1"
                     >
-                      <Printer className="w-3.5 h-3.5" /> e-Faktura PDF
+                      <Mail className="w-3.5 h-3.5" /> Wyślij e-mail PDF
                     </button>
-                  </div>
-                </div>
+                  )}
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                  {selectedInvoice.items.map((it, i) => (
-                    <div key={i} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex justify-between">
-                      <div>
-                        <div className="font-semibold text-white">{it.name}</div>
-                        <div className="text-slate-400">
-                          {it.qty} {it.unit || 'szt.'} × {Number(it.priceNet).toFixed(2)} zł netto (VAT {it.vatRate ?? 23}%)
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => onPrintDoc(selectedInvoice)}
+                    className="erp-btn-primary !py-1"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Wizualizacja PDF + QR KSeF
+                  </button>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
+
+            <div className="flex-1 overflow-auto">
+              {selectedInvoice && (
+                <div>
+                  <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-[#e1e6ed] text-xs text-[#475569]">
+                    {selectedInvoice.ksef_number
+                      ? `Numer KSeF: ${selectedInvoice.ksef_number} • Poświadczenie UPO: ${selectedInvoice.ksef_upo}`
+                      : 'Tryb Offline24 / Przed wysyłką — wizualizacja PDF zawiera podwójny kod QR (OFFLINE + CERTYFIKAT)'}
+                    {selectedInvoice.cyclic_interval && ` • Cykl: ${selectedInvoice.cyclic_interval}`}
+                    {selectedInvoice.email_sent_at && ` • E-mail: ${selectedInvoice.email_sent_at}`}
+                  </div>
+                  <table className="erp-table">
+                    <thead>
+                      <tr>
+                        <th>Symbol SKU</th>
+                        <th>Nazwa towaru / usługi</th>
+                        <th className="text-right">Ilość</th>
+                        <th className="text-right">Cena netto</th>
+                        <th className="text-right">Stawka VAT</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedInvoice.items.map((it, i) => (
+                        <tr key={i}>
+                          <td className="font-mono">{it.sku}</td>
+                          <td>{it.name}</td>
+                          <td className="text-right">
+                            {it.qty} {it.unit || 'szt.'}
+                          </td>
+                          <td className="text-right">{Number(it.priceNet).toFixed(2)} zł</td>
+                          <td className="text-right">{it.vatRate ?? 23}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       ) : (
-        /* INCOMING KSeF PURCHASE INVOICES -> AUTOMATIC PZ */
-        <div className="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-y-auto space-y-3 text-xs">
-          <div>
-            <h3 className="text-sm font-bold text-white">
-              Faktury zakupowe odebrane automatycznie z Krajowego Systemu e-Faktur (KSeF)
-            </h3>
-            <p className="text-slate-400">
-              Przekształć odebraną fakturę kosztową/towarową jednym kliknięciem w dokument przyjęcia zewnętrznego{' '}
-              <strong>PZ</strong> na Magazyn Centralny.
-            </p>
+        <div className="flex-1 erp-panel flex flex-col overflow-hidden">
+          <div className="erp-panel-header">
+            Faktury zakupowe odebrane z Krajowego Systemu e-Faktur (automatyczne generowanie dokumentów PZ)
           </div>
-
-          <div className="space-y-2.5">
-            {data.ksefIncoming.map((inc) => (
-              <div
-                key={inc.id}
-                className="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-emerald-400 font-bold">{inc.ksef_number}</span>
-                    <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
-                      Faktura dostawcy: {inc.invoice_number}
-                    </span>
-                  </div>
-                  <div className="text-sm font-bold text-white">
-                    {inc.supplier_name} <span className="text-xs text-slate-400 font-normal">(NIP: {inc.supplier_nip})</span>
-                  </div>
-                  <div className="text-slate-400">
-                    Data wystawienia: {inc.issue_date} • Pozycje:{' '}
-                    {inc.items.map((i) => `${i.name} (${i.qty} szt.)`).join(', ')}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <div className="text-slate-400">Kwota brutto</div>
-                    <div className="text-base font-black text-white">{inc.total_gross.toFixed(2)} PLN</div>
-                  </div>
-                  {inc.imported_pz_number ? (
-                    <span className="px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold">
-                      Przyjęto na magazyn: {inc.imported_pz_number}
-                    </span>
-                  ) : (
-                    !isReadOnly && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const r = await api.createPzFromKsefIncoming(inc.id);
-                          await onRefresh();
-                          notify(`Odebrano fakturę z KSeF i utworzono dokument ${r.pzNumber}!`, 'success');
-                        }}
-                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <PackageCheck className="w-4 h-4" /> Przyjmij na magazyn jako PZ
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            ))}
+          <div className="flex-1 overflow-auto">
+            <table className="erp-table">
+              <thead>
+                <tr>
+                  <th>Numer KSeF dostawcy</th>
+                  <th>Numer faktury</th>
+                  <th>Dostawca</th>
+                  <th>NIP</th>
+                  <th>Data</th>
+                  <th className="text-right">Brutto</th>
+                  <th>Pozycje towarowe</th>
+                  <th className="text-right">Operacja magazynowa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.ksefIncoming.map((inc) => (
+                  <tr key={inc.id}>
+                    <td className="font-mono font-bold text-[#1d467d]">{inc.ksef_number}</td>
+                    <td className="font-mono">{inc.invoice_number}</td>
+                    <td className="font-semibold">{inc.supplier_name}</td>
+                    <td className="font-mono">{inc.supplier_nip}</td>
+                    <td>{inc.issue_date}</td>
+                    <td className="text-right font-bold">{inc.total_gross.toFixed(2)} PLN</td>
+                    <td className="text-[11px] text-[#475569]">
+                      {inc.items.map((i) => `${i.sku} (${i.qty} szt.)`).join(', ')}
+                    </td>
+                    <td className="text-right">
+                      {inc.imported_pz_number ? (
+                        <span className="erp-badge-ok">Przyjęto: {inc.imported_pz_number}</span>
+                      ) : (
+                        !isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const r = await api.createPzFromKsefIncoming(inc.id);
+                              await onRefresh();
+                              notify(`Wygenerowano przyjęcie magazynowe ${r.pzNumber}`, 'success');
+                            }}
+                            className="erp-btn-success !py-1"
+                          >
+                            <PackageCheck className="w-3.5 h-3.5" /> Utwórz dokument PZ
+                          </button>
+                        )
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
-      {/* MODAL: Kreator Faktury z pobieraniem danych z GUS po NIP */}
+      {/* MODAL: Kreator Faktury z GUS + Białą Listą VAT + Split Payment */}
       {showCreator && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleCreateInvoice}
-            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-6 space-y-3 text-xs"
+            className="bg-white border border-[#8e9bab] rounded-[3px] max-w-xl w-full shadow-lg overflow-hidden"
           >
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Building className="w-5 h-5 text-indigo-400" />
-              Kreator Faktury z integracją GUS REGON oraz KSeF
-            </h3>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-slate-400 mb-1">Rodzaj dokumentu</label>
-                <select
-                  value={form.doc_type}
-                  onChange={(e) => setForm({ ...form, doc_type: e.target.value as any })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                >
-                  <option value="FV">Faktura VAT (FV → KSeF)</option>
-                  <option value="FP">Faktura Proforma (FP)</option>
-                  <option value="FZAL">Faktura Zaliczkowa (FZAL → KSeF)</option>
-                  <option value="FKOR">Faktura Korygująca (FKOR → KSeF)</option>
-                  <option value="FCYK">Faktura Cykliczna (harmonogram)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1">NIP Kontrahenta (10 cyfr)</label>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={form.nip}
-                    onChange={(e) => setForm({ ...form, nip: e.target.value })}
-                    placeholder="np. 7740001454"
-                    className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-mono text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleGusLookup}
-                    className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold">
+              Wystawianie faktury (Integracja GUS REGON • Biała Lista VAT MF • KSeF 2.0)
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Rodzaj dokumentu:</label>
+                  <select
+                    value={form.doc_type}
+                    onChange={(e) => setForm({ ...form, doc_type: e.target.value as any })}
+                    className="erp-input w-full"
                   >
-                    <Search className="w-3.5 h-3.5" /> GUS
-                  </button>
+                    <option value="FV">Faktura VAT (FV → KSeF)</option>
+                    <option value="FP">Faktura Proforma (FP)</option>
+                    <option value="FZAL">Faktura Zaliczkowa (FZAL → KSeF)</option>
+                    <option value="FKOR">Faktura Korygująca (FKOR → KSeF)</option>
+                    <option value="FCYK">Faktura Cykliczna (harmonogram)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">NIP Nabywcy:</label>
+                  <div className="flex gap-1">
+                    <input
+                      type="text"
+                      value={form.nip}
+                      onChange={(e) => {
+                        setForm({ ...form, nip: e.target.value });
+                        setWhiteListResult(null);
+                      }}
+                      className="erp-input flex-1 font-mono"
+                    />
+                    <button type="button" onClick={handleGusLookup} className="erp-btn" title="Pobierz dane z GUS">
+                      <Search className="w-3.5 h-3.5 text-[#1d467d]" /> GUS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleWhiteListCheck}
+                      className="erp-btn"
+                      title="Weryfikuj czynnego podatnika VAT na Białej Liście MF"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#1f5932]" /> Biała Lista
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-slate-400 mb-1">Nazwa nabywcy (z GUS)</label>
+              {whiteListResult && (
+                <div className="p-2.5 bg-[#e6f3ea] border border-[#9fc9ac] text-[#1f5932] text-[11px] space-y-0.5">
+                  <div className="font-bold">
+                    Wykaz Podatników VAT MF: Status VAT = {whiteListResult.statusVat.toUpperCase()} (zweryfikowano {whiteListResult.checkedAt})
+                  </div>
+                  <div className="font-mono">Rachunek rozliczeniowy: {whiteListResult.iban}</div>
+                  <div className="font-mono text-[10px]">ID zapytania MF: {whiteListResult.requestId}</div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Nazwa kontrahenta:</label>
+                  <input
+                    type="text"
+                    value={form.contractor_name}
+                    onChange={(e) => setForm({ ...form, contractor_name: e.target.value })}
+                    className="erp-input w-full"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Adres siedziby:</label>
+                  <input
+                    type="text"
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    className="erp-input w-full"
+                  />
+                </div>
+              </div>
+
+              {form.doc_type === 'FCYK' && (
+                <div>
+                  <label className="block font-semibold mb-1">Harmonogram cykliczny:</label>
+                  <select
+                    value={form.cyclic_interval}
+                    onChange={(e) => setForm({ ...form, cyclic_interval: e.target.value })}
+                    className="erp-input w-full"
+                  >
+                    <option>Co miesiąc (1. dzień miesiąca)</option>
+                    <option>Co miesiąc (ostatni dzień roboczy)</option>
+                    <option>Co kwartał</option>
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="col-span-2">
+                  <label className="block font-semibold mb-1">Pozycja towarowa / usługowa:</label>
+                  <select
+                    value={form.sku}
+                    onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                    className="erp-input w-full"
+                  >
+                    {data.products.map((p) => (
+                      <option key={p.id} value={p.sku}>
+                        {p.name} ({p.sale_price_net.toFixed(2)} zł netto)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Ilość:</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={form.qty}
+                    onChange={(e) => setForm({ ...form, qty: Number(e.target.value) })}
+                    className="erp-input w-full"
+                  />
+                </div>
+              </div>
+
+              {estimatedGross >= 15000 && (
+                <div className="p-2 bg-[#fdf3e1] border border-[#dfc088] text-[#784b08] text-[11px] font-semibold">
+                  Wartość brutto ({estimatedGross.toFixed(2)} PLN) przekracza 15 000 PLN — system automatycznie doda obowiązkową adnotację „Mechanizm Podzielonej Płatności (Split Payment)”.
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Rozliczenie:</label>
+                  <select
+                    value={form.payment_status}
+                    onChange={(e) => setForm({ ...form, payment_status: e.target.value as any })}
+                    className="erp-input w-full"
+                  >
+                    <option value="UNPAID">Przelew 14 dni</option>
+                    <option value="PAID">Zapłacono</option>
+                  </select>
+                </div>
+                <div className="col-span-2">
+                  <label className="block font-semibold mb-1">Adres e-mail do wysyłki PDF:</label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="erp-input w-full"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-[#334155] cursor-pointer">
                 <input
-                  type="text"
-                  value={form.contractor_name}
-                  onChange={(e) => setForm({ ...form, contractor_name: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                  required
+                  type="checkbox"
+                  checked={form.auto_email}
+                  onChange={(e) => setForm({ ...form, auto_email: e.target.checked })}
                 />
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1">Adres siedziby</label>
-                <input
-                  type="text"
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                />
-              </div>
-            </div>
+                Wyślij e-fakturę PDF na e-mail oraz prześlij strukturę FA(2) do bramki KSeF
+              </label>
 
-            {form.doc_type === 'FCYK' && (
-              <div>
-                <label className="block text-slate-400 mb-1">Cykl automatycznego wystawiania</label>
-                <select
-                  value={form.cyclic_interval}
-                  onChange={(e) => setForm({ ...form, cyclic_interval: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                >
-                  <option>Co miesiąc (1. dzień miesiąca)</option>
-                  <option>Co miesiąc (ostatni dzień roboczy)</option>
-                  <option>Co kwartał</option>
-                </select>
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#e1e6ed]">
+                <button type="button" onClick={() => setShowCreator(false)} className="erp-btn">
+                  Anuluj
+                </button>
+                <button type="submit" className="erp-btn-primary">
+                  Zatwierdź i wystaw fakturę
+                </button>
               </div>
-            )}
-
-            <div className="grid grid-cols-3 gap-2">
-              <div className="col-span-2">
-                <label className="block text-slate-400 mb-1">Towar / Usługa</label>
-                <select
-                  value={form.sku}
-                  onChange={(e) => setForm({ ...form, sku: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                >
-                  {data.products.map((p) => (
-                    <option key={p.id} value={p.sku}>
-                      {p.name} ({p.sale_price_net.toFixed(2)} zł netto)
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1">Ilość</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={form.qty}
-                  onChange={(e) => setForm({ ...form, qty: Number(e.target.value) })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="block text-slate-400 mb-1">Status płatności</label>
-                <select
-                  value={form.payment_status}
-                  onChange={(e) => setForm({ ...form, payment_status: e.target.value as any })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                >
-                  <option value="UNPAID">Przelew odroczony (14 dni)</option>
-                  <option value="PAID">Opłacono od ręki</option>
-                </select>
-              </div>
-              <div className="col-span-2">
-                <label className="block text-slate-400 mb-1">E-mail klienta do automatycznej wysyłki PDF</label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
-                />
-              </div>
-            </div>
-
-            <label className="flex items-center gap-2 text-slate-300 pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.auto_email}
-                onChange={(e) => setForm({ ...form, auto_email: e.target.checked })}
-              />
-              Wyślij automatycznie e-fakturę PDF na adres e-mail klienta oraz prześlij strukturę FA(2) do KSeF
-            </label>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowCreator(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer"
-              >
-                Anuluj
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer"
-              >
-                Wystaw fakturę
-              </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* MODAL: Podgląd ustrukturyzowanego pliku XML KSeF FA(2) */}
+      {/* MODAL: XML FA(2) */}
       {xmlPreview && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-white">
-                Struktura logiczna KSeF FA(2) XML — {xmlPreview.docNum}
-              </h4>
-              <div className="flex gap-2">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-2xl w-full shadow-lg overflow-hidden">
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
+              <span>Struktura logiczna KSeF FA(2) XML — {xmlPreview.docNum}</span>
+              <div className="flex gap-1.5">
                 <button
                   type="button"
                   onClick={() =>
                     downloadTextFile(`FA2_${xmlPreview.docNum.replace(/\//g, '_')}.xml`, xmlPreview.xml, 'application/xml')
                   }
-                  className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+                  className="erp-btn !py-0.5 !px-2 !text-[11px]"
                 >
-                  Pobierz XML
+                  Zapisz plik XML
                 </button>
                 <button
                   type="button"
                   onClick={() => setXmlPreview(null)}
-                  className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
+                  className="erp-btn !py-0.5 !px-2 !text-[11px]"
                 >
                   Zamknij
                 </button>
               </div>
             </div>
-            <pre className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-emerald-300 max-h-96 overflow-auto">
-              {xmlPreview.xml}
-            </pre>
+            <div className="p-3 bg-[#f4f6f9]">
+              <pre className="bg-white border border-[#c5ccd6] p-3 text-[11px] font-mono text-[#1e293b] max-h-96 overflow-auto">
+                {xmlPreview.xml}
+              </pre>
+            </div>
           </div>
         </div>
       )}

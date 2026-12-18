@@ -15,8 +15,8 @@ async function createWindow() {
     height: 920,
     minWidth: 1180,
     minHeight: 720,
-    title: 'FaktuFlow — System Sprzedaży, Magazynu, KSeF i AI',
-    backgroundColor: '#020617',
+    title: 'FaktuFlow — System Handlowo-Magazynowy i Księgowy',
+    backgroundColor: '#dfe3e8',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

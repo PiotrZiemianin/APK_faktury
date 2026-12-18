@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowRightLeft,
   Barcode,
   CheckCircle2,
   CreditCard,
@@ -15,7 +16,6 @@ import {
   Trash2,
   UserCheck,
   WifiOff,
-  ArrowRightLeft,
 } from 'lucide-react';
 import { api } from '../api';
 import { BootstrapData, Product, SalesDocument, UserAccount } from '../types';
@@ -44,12 +44,10 @@ export const PosSection: React.FC<Props> = ({
 }) => {
   const [tab, setTab] = useState<'POS' | 'LIST'>(initialTab);
 
-  // Sales list state (upper table + lower detail pane)
   const [listFilter, setListFilter] = useState<string>('ALL');
   const [listSearch, setListSearch] = useState<string>('');
   const [selectedDocId, setSelectedDocId] = useState<number | null>(data.documents[0]?.id || null);
 
-  // POS state
   const [eanInput, setEanInput] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('WSZYSTKIE');
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -61,10 +59,8 @@ export const PosSection: React.FC<Props> = ({
   const [docType, setDocType] = useState<'PA' | 'FV' | 'FZAL' | 'ZK'>('PA');
   const [nipOnReceipt, setNipOnReceipt] = useState('');
 
-  // Branch stock modal
   const [branchPreviewProd, setBranchPreviewProd] = useState<Product | null>(null);
 
-  // Payment Terminal & Manager PIN modals
   const [showTerminalModal, setShowTerminalModal] = useState(false);
   const [terminalStep, setTerminalStep] = useState<'SELECT' | 'SENDING' | 'DONE'>('SELECT');
   const [paymentMethod, setPaymentMethod] = useState<'TERMINAL_CARD' | 'BLIK' | 'CASH'>('TERMINAL_CARD');
@@ -115,13 +111,11 @@ export const PosSection: React.FC<Props> = ({
     e.preventDefault();
     const q = eanInput.trim();
     if (!q) return;
-    const exact = data.products.find(
-      (p) => p.ean === q || p.sku.toLowerCase() === q.toLowerCase()
-    );
+    const exact = data.products.find((p) => p.ean === q || p.sku.toLowerCase() === q.toLowerCase());
     if (exact) {
       addToCart(exact);
       setEanInput('');
-      notify(`Zeskanowano: ${exact.name}`, 'info');
+      notify(`Dodano z czytnika: ${exact.name}`, 'info');
     }
   };
 
@@ -134,10 +128,10 @@ export const PosSection: React.FC<Props> = ({
     if (found) {
       setSelectedContractorId(found.id);
       setDiscountPct(found.discount_percent || 0);
-      notify(`Przypisano klienta: ${found.name} (Rabat karty: ${found.discount_percent}%)`, 'success');
+      notify(`Przypisano kontrahenta: ${found.name} (Rabat: ${found.discount_percent}%)`, 'success');
       setLoyaltySearch('');
     } else {
-      notify('Nie znaleziono karty stałego klienta ani NIP kontrahenta.', 'error');
+      notify('Nie odnaleziono karty lojalnościowej ani NIP.', 'error');
     }
   };
 
@@ -165,7 +159,7 @@ export const PosSection: React.FC<Props> = ({
 
   const startCheckout = () => {
     if (!cart.length) {
-      notify('Koszyk kasowy jest pusty — dodaj lub zeskanuj towar.', 'error');
+      notify('Brak pozycji na paragonie / dokumencie.', 'error');
       return;
     }
     if (needsManagerOverride) {
@@ -181,7 +175,7 @@ export const PosSection: React.FC<Props> = ({
     try {
       if (paymentMethod !== 'CASH') {
         setTerminalStep('SENDING');
-        await new Promise((r) => setTimeout(r, 950));
+        await new Promise((r) => setTimeout(r, 850));
       }
       const effectiveType = isReturnMode && totals.gross < 0 ? 'FKOR' : docType;
       const res = await api.createDocument({
@@ -189,14 +183,14 @@ export const PosSection: React.FC<Props> = ({
         contractor_id: selectedContractor?.id || null,
         contractor_name:
           selectedContractor?.name ||
-          (nipOnReceipt ? `Nabywca NIP ${nipOnReceipt}` : 'Klient Detaliczny (Paragon)'),
+          (nipOnReceipt ? `Nabywca NIP ${nipOnReceipt}` : 'Sprzedaż detaliczna (Paragon)'),
         contractor_nip: selectedContractor?.nip || nipOnReceipt,
         discount_percent: discountPct,
         manager_override: Boolean(managerApprovedBy),
         payment_method: methodLabel,
         payment_status: effectiveType === 'ZK' ? 'UNPAID' : 'PAID',
         notes: managerApprovedBy
-          ? `Rabat zatwierdzony przez: ${managerApprovedBy}`
+          ? `Rabat autoryzowany przez: ${managerApprovedBy}`
           : isReturnMode
           ? 'Zwrot na stanowisku POS'
           : 'Sprzedaż na stanowisku POS',
@@ -217,9 +211,9 @@ export const PosSection: React.FC<Props> = ({
         setCart([]);
         setIsReturnMode(false);
         setManagerApprovedBy('');
-        notify(`Wystawiono i zafiskalizowano dokument ${res.document.doc_number}`, 'success');
+        notify(`Zatwierdzono i zafiskalizowano: ${res.document.doc_number}`, 'success');
         onPrintDoc(res.document);
-      }, 650);
+      }, 550);
     } catch (err: any) {
       setShowTerminalModal(false);
       if (err.requiresManagerPin) {
@@ -236,13 +230,12 @@ export const PosSection: React.FC<Props> = ({
       setManagerApprovedBy(res.approvedBy);
       setManagerPin('');
       setShowManagerPinModal(false);
-      notify(`Autoryzowano wysoki rabat (${res.approvedBy})`, 'success');
+      notify(`Rabat zatwierdzony (${res.approvedBy})`, 'success');
     } catch (err: any) {
       notify(err.message, 'error');
     }
   };
 
-  // Filtered sales documents list
   const salesDocs = useMemo(() => {
     return data.documents.filter((d) => {
       if (listFilter !== 'ALL' && d.doc_type !== listFilter) return false;
@@ -280,8 +273,8 @@ export const PosSection: React.FC<Props> = ({
       await onRefresh();
       notify(
         res.document.status === 'PENDING_APPROVAL'
-          ? `Utworzono korektę ${res.document.doc_number} — oczekuje na zatwierdzenie Kierownika.`
-          : `Wystawiono i zatwierdzono korektę ${res.document.doc_number}.`,
+          ? `Utworzono korektę ${res.document.doc_number} (do akceptacji Kierownika).`
+          : `Zarejestrowano korektę ${res.document.doc_number}.`,
         'info'
       );
     } catch (err: any) {
@@ -290,150 +283,152 @@ export const PosSection: React.FC<Props> = ({
   };
 
   return (
-    <div className="h-full flex flex-col gap-3">
-      {/* Sub-navigation bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5">
-        <div className="flex items-center gap-2">
+    <div className="h-full flex flex-col gap-2">
+      {/* Classic Sub-toolbar */}
+      <div className="erp-panel px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 bg-[#f5f7fa]">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setTab('POS')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-              tab === 'POS' ? 'bg-emerald-600 text-white shadow' : 'bg-slate-800 text-slate-300 hover:text-white'
-            }`}
+            className={tab === 'POS' ? 'erp-btn-primary' : 'erp-btn'}
           >
-            <ShoppingCart className="w-4 h-4" /> Tryb Kasowy (POS Dotykowy)
+            <ShoppingCart className="w-3.5 h-3.5" /> Stanowisko Kasowe POS
           </button>
           <button
             type="button"
             onClick={() => setTab('LIST')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-              tab === 'LIST' ? 'bg-indigo-600 text-white shadow' : 'bg-slate-800 text-slate-300 hover:text-white'
-            }`}
+            className={tab === 'LIST' ? 'erp-btn-primary' : 'erp-btn'}
           >
-            <FileText className="w-4 h-4" /> Rejestr Dokumentów Sprzedaży i Zamówień ({data.documents.length})
+            <FileText className="w-3.5 h-3.5" /> Rejestr Dokumentów Sprzedaży i Zamówień ({data.documents.length})
           </button>
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex items-center gap-3 text-xs text-[#475569]">
           {data.settings.offline_mode === 'true' && (
-            <span className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-semibold flex items-center gap-1">
-              <WifiOff className="w-3.5 h-3.5" /> Praca ciągła POS w Trybie Offline
+            <span className="erp-badge-warn flex items-center gap-1">
+              <WifiOff className="w-3 h-3" /> Praca lokalna Offline
             </span>
           )}
-          <span className="text-slate-400">
-            Drukarka fiskalna: <strong className="text-emerald-400">ONLINE</strong> • Terminal:{' '}
-            <strong className="text-emerald-400">ECR-EFT AKTYWNY</strong>
+          <span>
+            Drukarka fiskalna: <strong className="text-[#1f5932]">Posnet ONLINE</strong> • Terminal:{' '}
+            <strong className="text-[#1f5932]">ECR-EFT Gotowy</strong>
           </span>
         </div>
       </div>
 
       {tab === 'POS' ? (
-        /* TOUCH POS WORKSTATION */
-        <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-3">
-          {/* Left 7 cols: Barcode Scanner + Category Tiles + Touch Product Grid */}
-          <div className="xl:col-span-7 bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col min-h-0">
-            <form onSubmit={handleBarcodeEnter} className="flex gap-2 mb-3">
-              <div className="relative flex-1">
-                <Barcode className="w-4 h-4 text-emerald-400 absolute left-3.5 top-3" />
-                <input
-                  type="text"
-                  value={eanInput}
-                  onChange={(e) => setEanInput(e.target.value)}
-                  placeholder="Zeskanuj czytnikiem kod EAN / wpisz nazwę lub SKU i naciśnij Enter..."
-                  className="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl pl-10 pr-4 py-2 text-sm text-white focus:outline-none"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const sample = data.products[Math.floor(Math.random() * (data.products.length - 1))];
-                  if (sample) {
-                    addToCart(sample);
-                    notify(`Czytnik Zebra DS2208: zeskanowano EAN ${sample.ean}`, 'info');
-                  }
-                }}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300 flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <Barcode className="w-4 h-4" /> Symuluj skan EAN
-              </button>
-            </form>
-
-            {/* Touch Categories */}
-            <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                    categoryFilter === cat
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+        <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2">
+          {/* Left 7 cols: Barcode input + Categories + Product Tiles */}
+          <div className="xl:col-span-7 erp-panel flex flex-col min-h-0 overflow-hidden">
+            <div className="erp-panel-header flex items-center justify-between">
+              <span>Wybór asortymentu i obsługa czytnika kodów EAN</span>
+              <span className="text-[11px] font-normal text-[#475569]">Magazyn: Sklep Główny</span>
             </div>
 
-            {/* Product Touch Tiles */}
-            <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5 pr-1 content-start">
-              {filteredPosProducts.map((p) => {
-                const lowStock = p.min_stock > 0 && p.stock_main <= p.min_stock;
-                return (
-                  <div
-                    key={p.id}
-                    className="bg-slate-950 hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/60 rounded-xl p-3 flex flex-col justify-between transition group"
+            <div className="p-2.5 flex-1 flex flex-col min-h-0">
+              <form onSubmit={handleBarcodeEnter} className="flex gap-1.5 mb-2">
+                <div className="relative flex-1">
+                  <Barcode className="w-4 h-4 text-[#1d467d] absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={eanInput}
+                    onChange={(e) => setEanInput(e.target.value)}
+                    placeholder="Zeskanuj kod kreskowy EAN lub wpisz symbol SKU / nazwę..."
+                    className="erp-input w-full !pl-8"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sample = data.products[Math.floor(Math.random() * (data.products.length - 1))];
+                    if (sample) {
+                      addToCart(sample);
+                      notify(`Czytnik EAN: ${sample.ean} (${sample.name})`, 'info');
+                    }
+                  }}
+                  className="erp-btn shrink-0"
+                >
+                  <Barcode className="w-3.5 h-3.5 text-[#1d467d]" /> Symuluj czytnik EAN
+                </button>
+              </form>
+
+              <div className="flex gap-1 overflow-x-auto pb-2 mb-1.5 border-b border-[#e1e6ed]">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat)}
+                    className={categoryFilter === cat ? 'erp-btn-primary !py-1' : 'erp-btn !py-1'}
                   >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 pr-1 content-start">
+                {filteredPosProducts.map((p) => {
+                  const lowStock = p.min_stock > 0 && p.stock_main <= p.min_stock;
+                  return (
                     <div
-                      onClick={() => addToCart(p)}
-                      className="cursor-pointer flex-1 flex flex-col justify-between"
+                      key={p.id}
+                      className="bg-[#f8fafc] hover:bg-[#edf3fb] border border-[#c5ccd6] hover:border-[#1d467d] rounded-[2px] p-2.5 flex flex-col justify-between transition"
                     >
-                      <div>
-                        <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1">
-                          <span>{p.sku}</span>
-                          <span>VAT {p.vat_rate}%</span>
-                        </div>
-                        <div className="text-xs font-bold text-white leading-snug line-clamp-2 mb-2 group-hover:text-indigo-300">
-                          {p.name}
-                        </div>
-                      </div>
-                      <div className="flex items-end justify-between mt-1">
+                      <div
+                        onClick={() => addToCart(p)}
+                        className="cursor-pointer flex-1 flex flex-col justify-between"
+                      >
                         <div>
-                          <div className="text-[10px] text-slate-500">Cena brutto</div>
-                          <div className="text-base font-black text-emerald-400">
-                            {p.sale_price_gross.toFixed(2)} zł
+                          <div className="flex items-center justify-between text-[10px] font-mono text-[#64748b] mb-1">
+                            <span>{p.sku}</span>
+                            <span>VAT {p.vat_rate}%</span>
+                          </div>
+                          <div className="text-xs font-bold text-[#1e242b] leading-snug line-clamp-2 mb-2">
+                            {p.name}
                           </div>
                         </div>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                            lowStock ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-300'
-                          }`}
-                        >
-                          Sklep: {p.stock_main} {p.unit}
-                        </span>
+                        <div className="flex items-end justify-between border-t border-[#e1e6ed] pt-1.5">
+                          <div>
+                            <div className="text-[10px] text-[#64748b]">Brutto</div>
+                            <div className="text-sm font-black text-[#1f5932]">
+                              {p.sale_price_gross.toFixed(2)} zł
+                            </div>
+                          </div>
+                          <span className={lowStock ? 'erp-badge-danger' : 'erp-badge-neutral'}>
+                            Stan: {p.stock_main} {p.unit}
+                          </span>
+                        </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setBranchPreviewProd(p)}
-                      className="mt-2 pt-1.5 border-t border-slate-800/80 text-[10px] text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <MapPin className="w-3 h-3" /> Stany w innych oddziałach (
-                      {p.stock_main + p.stock_warehouse + p.stock_gallery})
-                    </button>
-                  </div>
-                );
-              })}
+                      <button
+                        type="button"
+                        onClick={() => setBranchPreviewProd(p)}
+                        className="mt-1.5 pt-1 border-t border-[#e1e6ed] text-[10px] text-[#1d467d] hover:underline flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <MapPin className="w-3 h-3" /> Inne oddziały ({p.stock_main + p.stock_warehouse + p.stock_gallery})
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          {/* Right 5 cols: POS Receipt Cart, Loyalty/Customer, Discount, Return toggle & Terminal Checkout */}
-          <div className="xl:col-span-5 bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col min-h-0 justify-between">
-            {/* Customer & Loyalty Card Bar */}
-            <div className="space-y-2 mb-2">
-              <div className="flex gap-1.5">
+          {/* Right 5 cols: Receipt Cart & Payment */}
+          <div className="xl:col-span-5 erp-panel flex flex-col min-h-0 overflow-hidden">
+            <div className="erp-panel-header flex items-center justify-between">
+              <span>Bieżący dokument kasowy</span>
+              <button
+                type="button"
+                onClick={() => setIsReturnMode((v) => !v)}
+                className={isReturnMode ? 'erp-btn-danger !py-0.5 !px-2' : 'erp-btn !py-0.5 !px-2'}
+              >
+                <RotateCcw className="w-3 h-3" /> {isReturnMode ? 'TRYB ZWROTU AKTYWNY' : 'Tryb zwrotu'}
+              </button>
+            </div>
+
+            <div className="p-2.5 flex-1 flex flex-col min-h-0 justify-between">
+              {/* Customer & Loyalty */}
+              <div className="space-y-1.5 mb-2">
                 <select
                   value={selectedContractorId || ''}
                   onChange={(e) => {
@@ -442,206 +437,199 @@ export const PosSection: React.FC<Props> = ({
                     const c = data.contractors.find((x) => x.id === id);
                     if (c) setDiscountPct(c.discount_percent || 0);
                   }}
-                  className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                  className="erp-input w-full"
                 >
-                  <option value="">Klient detaliczny (anonimowy)</option>
+                  <option value="">Klient detaliczny (sprzedaż paragonowa)</option>
                   {data.contractors.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} {c.loyalty_card ? `[${c.loyalty_card} • -${c.discount_percent}%]` : ''}
+                      {c.name} {c.loyalty_card ? `[${c.loyalty_card} • rabat ${c.discount_percent}%]` : ''}
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  onClick={() => setIsReturnMode((v) => !v)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer border ${
-                    isReturnMode
-                      ? 'bg-rose-600 border-rose-500 text-white'
-                      : 'bg-slate-950 border-slate-700 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> {isReturnMode ? 'TRYB ZWROTU' : 'Zwrot'}
-                </button>
-              </div>
 
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={loyaltySearch}
-                  onChange={(e) => setLoyaltySearch(e.target.value)}
-                  placeholder="Karta stałego klienta (np. KARTA-990012) lub NIP..."
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                />
-                <button
-                  type="button"
-                  onClick={handleScanLoyaltyCard}
-                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 text-xs font-semibold cursor-pointer"
-                >
-                  Użyj karty
-                </button>
-              </div>
-            </div>
-
-            {/* Cart Lines */}
-            <div className="flex-1 overflow-y-auto bg-slate-950 border border-slate-800 rounded-xl p-2 space-y-1.5 my-1">
-              {cart.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-slate-500 text-xs py-10">
-                  <ShoppingCart className="w-8 h-8 mb-2 opacity-40" />
-                  Kliknij kafelek towaru lub zeskanuj kod EAN czytnikiem
-                </div>
-              ) : (
-                cart.map((item) => (
-                  <div
-                    key={item.product.id}
-                    className="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs"
-                  >
-                    <div className="min-w-0 flex-1 pr-2">
-                      <div className="font-semibold text-white truncate">{item.product.name}</div>
-                      <div className="text-[11px] text-slate-400">
-                        {item.product.sale_price_gross.toFixed(2)} zł × {item.qty} {item.product.unit}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCart((prev) =>
-                            prev
-                              .map((c) => (c.product.id === item.product.id ? { ...c, qty: c.qty - 1 } : c))
-                              .filter((c) => c.qty !== 0)
-                          )
-                        }
-                        className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span
-                        className={`w-7 text-center font-bold ${
-                          item.qty < 0 ? 'text-rose-400' : 'text-white'
-                        }`}
-                      >
-                        {item.qty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCart((prev) =>
-                            prev.map((c) => (c.product.id === item.product.id ? { ...c, qty: c.qty + 1 } : c))
-                          )
-                        }
-                        className="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
-                      <div className="w-20 text-right font-bold text-emerald-400">
-                        {(item.qty * item.product.sale_price_gross).toFixed(2)} zł
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setCart((prev) => prev.filter((c) => c.product.id !== item.product.id))}
-                        className="text-slate-500 hover:text-rose-400 pl-1 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {/* Document Type, Discount & Grand Total */}
-            <div className="space-y-2.5 pt-2">
-              <div className="grid grid-cols-4 gap-1.5">
-                {(
-                  [
-                    ['PA', 'Paragon'],
-                    ['FV', 'Faktura VAT'],
-                    ['FZAL', 'Zaliczkowa'],
-                    ['ZK', 'Zamówienie'],
-                  ] as const
-                ).map(([code, label]) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => setDocType(code)}
-                    className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                      docType === code
-                        ? 'bg-indigo-600 border-indigo-500 text-white'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5">
-                  <Percent className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="text-[11px] text-slate-400">Rabat %:</span>
+                <div className="flex gap-1.5">
                   <input
-                    type="number"
-                    min={0}
-                    max={80}
-                    value={discountPct}
-                    onChange={(e) => {
-                      setDiscountPct(Number(e.target.value));
-                      setManagerApprovedBy('');
-                    }}
-                    className="w-14 bg-transparent text-right text-xs font-bold text-white focus:outline-none"
+                    type="text"
+                    value={loyaltySearch}
+                    onChange={(e) => setLoyaltySearch(e.target.value)}
+                    placeholder="Karta klienta (np. KARTA-990012) lub NIP..."
+                    className="erp-input flex-1"
+                  />
+                  <button type="button" onClick={handleScanLoyaltyCard} className="erp-btn">
+                    Zastosuj kartę
+                  </button>
+                </div>
+              </div>
+
+              {/* Receipt Lines Table */}
+              <div className="flex-1 overflow-y-auto border border-[#b8c2cf] bg-white rounded-[2px] my-1">
+                {cart.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-[#64748b] text-xs py-10">
+                    <ShoppingCart className="w-7 h-7 mb-1.5 opacity-40" />
+                    Brak pozycji — wybierz towar z listy lub użyj czytnika EAN
+                  </div>
+                ) : (
+                  <table className="erp-table">
+                    <thead>
+                      <tr>
+                        <th>Pozycja</th>
+                        <th className="text-center">Ilość</th>
+                        <th className="text-right">Brutto</th>
+                        <th className="w-6"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cart.map((item) => (
+                        <tr key={item.product.id}>
+                          <td>
+                            <div className="font-semibold truncate max-w-[180px]">{item.product.name}</div>
+                            <div className="text-[10px] text-[#64748b]">
+                              {item.product.sale_price_gross.toFixed(2)} zł / {item.product.unit}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCart((prev) =>
+                                    prev
+                                      .map((c) => (c.product.id === item.product.id ? { ...c, qty: c.qty - 1 } : c))
+                                      .filter((c) => c.qty !== 0)
+                                  )
+                                }
+                                className="erp-btn !p-1"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span
+                                className={`w-6 text-center font-bold ${
+                                  item.qty < 0 ? 'text-[#8c2020]' : 'text-[#1e242b]'
+                                }`}
+                              >
+                                {item.qty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCart((prev) =>
+                                    prev.map((c) => (c.product.id === item.product.id ? { ...c, qty: c.qty + 1 } : c))
+                                  )
+                                }
+                                className="erp-btn !p-1"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
+                          <td className="text-right font-bold">
+                            {(item.qty * item.product.sale_price_gross).toFixed(2)} zł
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              onClick={() => setCart((prev) => prev.filter((c) => c.product.id !== item.product.id))}
+                              className="text-[#8c2020] hover:opacity-75 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              {/* Totals & Checkout */}
+              <div className="space-y-2 pt-2">
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      ['PA', 'Paragon'],
+                      ['FV', 'Faktura VAT'],
+                      ['FZAL', 'Zaliczkowa'],
+                      ['ZK', 'Zamówienie'],
+                    ] as const
+                  ).map(([code, label]) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setDocType(code)}
+                      className={docType === code ? 'erp-btn-primary justify-center !py-1' : 'erp-btn justify-center !py-1'}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="flex items-center justify-between erp-input">
+                    <span className="text-[11px] text-[#475569] flex items-center gap-1">
+                      <Percent className="w-3 h-3 text-[#1d467d]" /> Rabat %:
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={80}
+                      value={discountPct}
+                      onChange={(e) => {
+                        setDiscountPct(Number(e.target.value));
+                        setManagerApprovedBy('');
+                      }}
+                      className="w-12 text-right font-bold focus:outline-none"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    value={nipOnReceipt}
+                    onChange={(e) => setNipOnReceipt(e.target.value)}
+                    placeholder="NIP na paragonie"
+                    className="erp-input"
                   />
                 </div>
-                <input
-                  type="text"
-                  value={nipOnReceipt}
-                  onChange={(e) => setNipOnReceipt(e.target.value)}
-                  placeholder="NIP na paragonie (opcjonalnie)"
-                  className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                />
+
+                {needsManagerOverride && (
+                  <div className="p-2 rounded-[2px] bg-[#fdf3e1] border border-[#dfc088] text-[#784b08] text-[11px] flex items-center justify-between">
+                    <span>Rabat &gt;{maxCashierDisc}% wymaga PIN-u Kierownika</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowManagerPinModal(true)}
+                      className="underline font-bold cursor-pointer"
+                    >
+                      Autoryzuj PIN
+                    </button>
+                  </div>
+                )}
+
+                <div className="bg-[#f3f5f8] border border-[#b8c2cf] rounded-[2px] p-2.5 flex items-center justify-between">
+                  <div className="text-xs text-[#475569]">
+                    <div>Wartość netto: {totals.net.toFixed(2)} zł</div>
+                    <div>Podatek VAT: {totals.vat.toFixed(2)} zł</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] uppercase font-bold text-[#475569]">Do zapłaty brutto</div>
+                    <div className="text-xl font-black text-[#1d467d]">{totals.gross.toFixed(2)} PLN</div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={startCheckout}
+                  className="erp-btn-success w-full justify-center !py-2.5 !text-sm"
+                >
+                  <CreditCard className="w-4 h-4" /> Zatwierdź płatność i fiskalizuj (Terminal / Gotówka)
+                </button>
               </div>
-
-              {needsManagerOverride && (
-                <div className="text-[11px] text-amber-300 bg-amber-950/50 border border-amber-700/50 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                  <span>Rabat &gt;{maxCashierDisc}% wymaga PIN-u Kierownika</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowManagerPinModal(true)}
-                    className="underline font-bold cursor-pointer"
-                  >
-                    Autoryzuj PIN
-                  </button>
-                </div>
-              )}
-
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
-                <div className="text-xs text-slate-400 space-y-0.5">
-                  <div>Netto: {totals.net.toFixed(2)} zł</div>
-                  <div>VAT: {totals.vat.toFixed(2)} zł</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[11px] uppercase tracking-wider text-slate-400">Do zapłaty brutto</div>
-                  <div className="text-2xl font-black text-emerald-400">{totals.gross.toFixed(2)} PLN</div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={startCheckout}
-                className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <CreditCard className="w-5 h-5" />
-                ZAPŁAĆ I FISKALIZUJ (TERMINAL / GOTÓWKA)
-              </button>
             </div>
           </div>
         </div>
       ) : (
-        /* SALES DOCUMENTS TABLE (UPPER) + DETAILS PANE (LOWER) */
-        <div className="flex-1 min-h-0 flex flex-col gap-3">
-          {/* Upper Table */}
-          <div className="flex-[3] min-h-0 bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden">
-            <div className="p-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
+        /* UPPER DATA GRID + LOWER DETAIL PANE */
+        <div className="flex-1 min-h-0 flex flex-col gap-2">
+          <div className="flex-[3] min-h-0 erp-panel flex flex-col overflow-hidden">
+            <div className="p-2 bg-[#f5f7fa] border-b border-[#b8c2cf] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 flex-wrap">
                 {[
                   ['ALL', 'Wszystkie'],
                   ['PA', 'Paragony (PA)'],
@@ -654,37 +642,36 @@ export const PosSection: React.FC<Props> = ({
                     key={code}
                     type="button"
                     onClick={() => setListFilter(code)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                      listFilter === code ? 'bg-indigo-600 text-white' : 'bg-slate-950 text-slate-400 hover:text-white'
-                    }`}
+                    className={listFilter === code ? 'erp-btn-primary !py-1' : 'erp-btn !py-1'}
                   >
                     {label}
                   </button>
                 ))}
               </div>
               <div className="relative w-64">
-                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
+                <Search className="w-3.5 h-3.5 text-[#64748b] absolute left-2.5 top-2" />
                 <input
                   type="text"
                   value={listSearch}
                   onChange={(e) => setListSearch(e.target.value)}
-                  placeholder="Szukaj numeru, klienta, NIP..."
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white"
+                  placeholder="Filtruj po numerze, kontrahencie, NIP..."
+                  className="erp-input w-full !pl-8"
                 />
               </div>
             </div>
 
             <div className="flex-1 overflow-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-950 text-slate-400 sticky top-0">
+              <table className="erp-table">
+                <thead>
                   <tr>
-                    <th className="p-2.5">Numer dokumentu</th>
-                    <th className="p-2.5">Typ</th>
-                    <th className="p-2.5">Kontrahent</th>
-                    <th className="p-2.5">Data</th>
-                    <th className="p-2.5 text-right">Brutto</th>
-                    <th className="p-2.5">Płatność</th>
-                    <th className="p-2.5">Status / KSeF</th>
+                    <th>Numer dokumentu</th>
+                    <th>Typ</th>
+                    <th>Kontrahent / Nabywca</th>
+                    <th>Data wystawienia</th>
+                    <th className="text-right">Netto</th>
+                    <th className="text-right">Brutto</th>
+                    <th>Rozliczenie</th>
+                    <th>Status KSeF / Akceptacja</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -694,39 +681,33 @@ export const PosSection: React.FC<Props> = ({
                       <tr
                         key={d.id}
                         onClick={() => setSelectedDocId(d.id)}
-                        className={`border-b border-slate-800/70 cursor-pointer transition ${
-                          active ? 'bg-indigo-600/20 text-white' : 'hover:bg-slate-800/50 text-slate-300'
-                        }`}
+                        onDoubleClick={() => onPrintDoc(d)}
+                        className={`cursor-pointer ${active ? 'erp-row-selected' : ''}`}
                       >
-                        <td className="p-2.5 font-mono font-bold">{d.doc_number}</td>
-                        <td className="p-2.5">
-                          <span className="px-2 py-0.5 rounded bg-slate-800 font-semibold">{d.doc_type}</span>
+                        <td className="font-mono font-bold">{d.doc_number}</td>
+                        <td>
+                          <span className="erp-badge-neutral">{d.doc_type}</span>
                         </td>
-                        <td className="p-2.5 font-medium">{d.contractor_name}</td>
-                        <td className="p-2.5">{d.issue_date}</td>
-                        <td className="p-2.5 text-right font-bold">{d.total_gross.toFixed(2)} zł</td>
-                        <td className="p-2.5">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              d.payment_status === 'PAID'
-                                ? 'bg-emerald-500/20 text-emerald-300'
-                                : 'bg-amber-500/20 text-amber-300'
-                            }`}
-                          >
-                            {d.payment_status === 'PAID' ? 'OPŁACONY' : 'DO ZAPŁATY'}
+                        <td>{d.contractor_name}</td>
+                        <td>{d.issue_date}</td>
+                        <td className="text-right">{d.total_net.toFixed(2)} zł</td>
+                        <td className="text-right font-bold">{d.total_gross.toFixed(2)} zł</td>
+                        <td>
+                          <span className={d.payment_status === 'PAID' ? 'erp-badge-ok' : 'erp-badge-warn'}>
+                            {d.payment_status === 'PAID' ? 'Opłacony' : 'Należność'}
                           </span>
                         </td>
-                        <td className="p-2.5">
+                        <td>
                           {d.status !== 'APPROVED' ? (
-                            <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
-                              {d.status === 'SZKIC_AI' ? 'SZKIC AI (DO AKCEPTACJI)' : 'KOREKTA DO AKCEPTACJI'}
+                            <span className="erp-badge-warn">
+                              {d.status === 'SZKIC_AI' ? 'Szkic AI (do zatwierdzenia)' : 'Korekta do akceptacji'}
                             </span>
                           ) : d.ksef_status === 'SENT' ? (
-                            <span className="text-emerald-400 font-mono text-[11px]">KSeF OK</span>
+                            <span className="erp-badge-ok">KSeF UPO OK</span>
                           ) : d.ksef_status === 'OFFLINE_QUEUE' ? (
-                            <span className="text-amber-400 text-[11px]">Kolejka Offline KSeF</span>
+                            <span className="erp-badge-warn">Kolejka Offline24</span>
                           ) : (
-                            <span className="text-slate-500 text-[11px]">Fiskalny / Lokalny</span>
+                            <span className="text-[#64748b]">Fiskalny / Lokalny</span>
                           )}
                         </td>
                       </tr>
@@ -737,298 +718,283 @@ export const PosSection: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Lower Details Pane */}
-          <div className="flex-[2] min-h-0 bg-slate-900 border border-slate-800 rounded-xl p-4 overflow-y-auto">
-            {selectedDoc ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-                  <div>
-                    <div className="text-sm font-bold text-white flex items-center gap-2">
-                      <span>Szczegóły dokumentu: {selectedDoc.doc_number}</span>
-                      <span className="text-xs text-slate-400">({selectedDoc.contractor_name})</span>
-                    </div>
-                    <div className="text-xs text-slate-400">
-                      Wystawił: {selectedDoc.cashier_name} • Płatność: {selectedDoc.payment_method} • Uwagi:{' '}
-                      {selectedDoc.notes || 'brak'}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {selectedDoc.status !== 'APPROVED' &&
-                      (selectedDoc.status === 'SZKIC_AI' || ['OWNER', 'MANAGER'].includes(user.role)) && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await api.approveDocument(selectedDoc.id);
-                            await onRefresh();
-                            notify(`Zatwierdzono dokument ${selectedDoc.doc_number}`, 'success');
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center gap-1 cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Zatwierdź dokument
-                        </button>
-                      )}
-                    {selectedDoc.doc_type === 'ZK' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const r = await api.convertDocument(selectedDoc.id, 'PA');
-                            await onRefresh();
-                            notify(`Zamówienie zrealizowane paragonem ${r.docNumber}`, 'success');
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <ArrowRightLeft className="w-3.5 h-3.5" /> Wydaj jako Paragon
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const r = await api.convertDocument(selectedDoc.id, 'FV');
-                            await onRefresh();
-                            notify(`Zamówienie przekształcone w fakturę ${r.docNumber}`, 'success');
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <ArrowRightLeft className="w-3.5 h-3.5" /> Przekształć w Fakturę VAT
-                        </button>
-                      </>
-                    )}
-                    {['FV', 'PA'].includes(selectedDoc.doc_type) && selectedDoc.status === 'APPROVED' && (
+          <div className="flex-[2] min-h-0 erp-panel flex flex-col overflow-hidden">
+            <div className="erp-panel-header flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Podgląd pozycji dokumentu: {selectedDoc ? `${selectedDoc.doc_number} (${selectedDoc.contractor_name})` : '—'}
+              </span>
+              {selectedDoc && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {selectedDoc.status !== 'APPROVED' &&
+                    (selectedDoc.status === 'SZKIC_AI' || ['OWNER', 'MANAGER'].includes(user.role)) && (
                       <button
                         type="button"
-                        onClick={() => handleQuickCorrection(selectedDoc)}
-                        className="px-3 py-1.5 rounded-lg bg-rose-600/20 border border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        onClick={async () => {
+                          await api.approveDocument(selectedDoc.id);
+                          await onRefresh();
+                          notify(`Zatwierdzono dokument ${selectedDoc.doc_number}`, 'success');
+                        }}
+                        className="erp-btn-success !py-1"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" /> Wystaw korektę zwrotu
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Zatwierdź dokument
                       </button>
                     )}
+                  {selectedDoc.doc_type === 'ZK' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const r = await api.convertDocument(selectedDoc.id, 'PA');
+                          await onRefresh();
+                          notify(`Zrealizowano paragonem ${r.docNumber}`, 'success');
+                        }}
+                        className="erp-btn !py-1"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" /> Realizuj jako Paragon
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const r = await api.convertDocument(selectedDoc.id, 'FV');
+                          await onRefresh();
+                          notify(`Wystawiono fakturę ${r.docNumber}`, 'success');
+                        }}
+                        className="erp-btn !py-1"
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" /> Wystaw Fakturę VAT
+                      </button>
+                    </>
+                  )}
+                  {['FV', 'PA'].includes(selectedDoc.doc_type) && selectedDoc.status === 'APPROVED' && (
                     <button
                       type="button"
-                      onClick={() => onPrintDoc(selectedDoc)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white flex items-center gap-1 cursor-pointer"
+                      onClick={() => handleQuickCorrection(selectedDoc)}
+                      className="erp-btn-danger !py-1"
                     >
-                      <Printer className="w-3.5 h-3.5" /> Wydruk / PDF
+                      <RotateCcw className="w-3.5 h-3.5" /> Wystaw korektę zwrotu
                     </button>
-                  </div>
+                  )}
+                  <button type="button" onClick={() => onPrintDoc(selectedDoc)} className="erp-btn-primary !py-1">
+                    <Printer className="w-3.5 h-3.5" /> Wydruk / PDF z QR
+                  </button>
                 </div>
+              )}
+            </div>
 
-                <table className="w-full text-xs">
-                  <thead className="text-slate-400 border-b border-slate-800">
-                    <tr>
-                      <th className="py-1.5 text-left">SKU</th>
-                      <th className="py-1.5 text-left">Pozycja</th>
-                      <th className="py-1.5 text-right">Ilość</th>
-                      <th className="py-1.5 text-right">Cena netto</th>
-                      <th className="py-1.5 text-right">VAT</th>
-                      <th className="py-1.5 text-right">Wartość brutto</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedDoc.items.map((it, i) => {
-                      const gross = Number(it.qty) * Number(it.priceNet) * (1 + Number(it.vatRate ?? 23) / 100);
-                      return (
-                        <tr key={i} className="border-b border-slate-800/50">
-                          <td className="py-1.5 font-mono text-slate-400">{it.sku}</td>
-                          <td className="py-1.5 text-white">{it.name}</td>
-                          <td className="py-1.5 text-right">{it.qty}</td>
-                          <td className="py-1.5 text-right">{Number(it.priceNet).toFixed(2)} zł</td>
-                          <td className="py-1.5 text-right">{it.vatRate ?? 23}%</td>
-                          <td className="py-1.5 text-right font-semibold">{gross.toFixed(2)} zł</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-xs text-slate-500">Wybierz dokument z tabeli powyżej, aby zobaczyć szczegóły.</div>
-            )}
+            <div className="flex-1 overflow-y-auto">
+              {selectedDoc ? (
+                <div>
+                  <div className="px-3 py-1.5 bg-[#f8fafc] border-b border-[#e1e6ed] text-xs text-[#475569]">
+                    Wystawił: <strong>{selectedDoc.cashier_name}</strong> • Forma płatności:{' '}
+                    <strong>{selectedDoc.payment_method}</strong> • Uwagi: {selectedDoc.notes || 'brak'}
+                  </div>
+                  <table className="erp-table">
+                    <thead>
+                      <tr>
+                        <th>Symbol SKU</th>
+                        <th>Nazwa towaru / usługi</th>
+                        <th className="text-right">Ilość</th>
+                        <th className="text-right">Cena netto</th>
+                        <th className="text-right">Stawka VAT</th>
+                        <th className="text-right">Wartość brutto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedDoc.items.map((it, i) => {
+                        const gross = Number(it.qty) * Number(it.priceNet) * (1 + Number(it.vatRate ?? 23) / 100);
+                        return (
+                          <tr key={i}>
+                            <td className="font-mono">{it.sku}</td>
+                            <td>{it.name}</td>
+                            <td className="text-right">{it.qty}</td>
+                            <td className="text-right">{Number(it.priceNet).toFixed(2)} zł</td>
+                            <td className="text-right">{it.vatRate ?? 23}%</td>
+                            <td className="text-right font-bold">{gross.toFixed(2)} zł</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-4 text-xs text-[#64748b]">Zaznacz dokument w tabeli powyżej.</div>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* MODAL: Podgląd stanów w innych punktach sprzedaży firmy */}
+      {/* MODAL: Stany w oddziałach */}
       {branchPreviewProd && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4">
-            <div className="text-sm font-bold text-white flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-indigo-400" />
-              Dostępność w punktach sprzedaży firmy
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold">
+              Stany magazynowe w oddziałach firmy
             </div>
-            <div className="text-xs text-slate-300 font-semibold">{branchPreviewProd.name}</div>
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                <span>Sklep Główny (bieżące stanowisko POS)</span>
-                <strong className="text-emerald-400">
-                  {branchPreviewProd.stock_main} {branchPreviewProd.unit}
-                </strong>
+            <div className="p-4 space-y-3 text-xs">
+              <div className="font-bold text-[#1e242b]">{branchPreviewProd.name}</div>
+              <table className="erp-table">
+                <thead>
+                  <tr>
+                    <th>Lokalizacja / Magazyn</th>
+                    <th className="text-right">Dostępny stan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Sklep Główny (bieżąca kasa)</td>
+                    <td className="text-right font-bold">
+                      {branchPreviewProd.stock_main} {branchPreviewProd.unit}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Magazyn Centralny</td>
+                    <td className="text-right font-bold">
+                      {branchPreviewProd.stock_warehouse} {branchPreviewProd.unit}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Punkt Handlowy Galeria</td>
+                    <td className="text-right font-bold">
+                      {branchPreviewProd.stock_gallery} {branchPreviewProd.unit}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <div className="flex justify-end">
+                <button type="button" onClick={() => setBranchPreviewProd(null)} className="erp-btn-primary">
+                  Zamknij
+                </button>
               </div>
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                <span>Magazyn Centralny</span>
-                <strong className="text-indigo-300">
-                  {branchPreviewProd.stock_warehouse} {branchPreviewProd.unit}
-                </strong>
-              </div>
-              <div className="flex justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                <span>Punkt Handlowy Galeria</span>
-                <strong className="text-indigo-300">
-                  {branchPreviewProd.stock_gallery} {branchPreviewProd.unit}
-                </strong>
-              </div>
-            </div>
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setBranchPreviewProd(null)}
-                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
-              >
-                Zamknij
-              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* MODAL: Komunikacja z Terminalem Płatniczym ECR-EFT / Gotówka */}
+      {/* MODAL: Terminal płatniczy ECR-EFT / Gotówka */}
       {showTerminalModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-emerald-400" />
-              Finalizacja płatności — {totals.gross.toFixed(2)} PLN
-            </h3>
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold">
+              Rozliczenie transakcji POS — Do zapłaty: {totals.gross.toFixed(2)} PLN
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              {terminalStep === 'SELECT' && (
+                <>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      ['TERMINAL_CARD', 'Terminal: Karta'],
+                      ['BLIK', 'Terminal: BLIK'],
+                      ['CASH', 'Gotówka'],
+                    ].map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => setPaymentMethod(k as any)}
+                        className={paymentMethod === k ? 'erp-btn-primary justify-center !py-2.5' : 'erp-btn justify-center !py-2.5'}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
 
-            {terminalStep === 'SELECT' && (
-              <>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    ['TERMINAL_CARD', 'Terminal: Karta'],
-                    ['BLIK', 'Terminal: BLIK'],
-                    ['CASH', 'Gotówka'],
-                  ].map(([k, label]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => setPaymentMethod(k as any)}
-                      className={`py-3 px-2 rounded-xl text-xs font-bold border cursor-pointer ${
-                        paymentMethod === k
-                          ? 'bg-emerald-600 border-emerald-500 text-white'
-                          : 'bg-slate-950 border-slate-800 text-slate-300'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {paymentMethod === 'CASH' ? (
-                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2 text-xs">
-                    <label className="block text-slate-400">Otrzymana gotówka od klienta (PLN):</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={cashGiven}
-                      onChange={(e) => setCashGiven(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base font-bold text-white"
-                    />
-                    <div className="flex justify-between pt-1 text-sm">
-                      <span className="text-slate-400">Reszta do wydania:</span>
-                      <strong className="text-amber-400">
-                        {Math.max(0, (parseFloat(cashGiven) || 0) - totals.gross).toFixed(2)} PLN
-                      </strong>
+                  {paymentMethod === 'CASH' ? (
+                    <div className="bg-[#f4f6f9] border border-[#c5ccd6] p-3 space-y-2">
+                      <label className="block font-semibold">Kwota otrzymana od klienta (PLN):</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={cashGiven}
+                        onChange={(e) => setCashGiven(e.target.value)}
+                        className="erp-input w-full !text-base font-bold"
+                      />
+                      <div className="flex justify-between pt-1 text-sm">
+                        <span>Reszta do wydania:</span>
+                        <strong className="text-[#1f5932]">
+                          {Math.max(0, (parseFloat(cashGiven) || 0) - totals.gross).toFixed(2)} PLN
+                        </strong>
+                      </div>
                     </div>
+                  ) : (
+                    <div className="bg-[#e8eff8] border border-[#9cb6db] p-3 text-[#143766]">
+                      Kwota <strong>{totals.gross.toFixed(2)} PLN</strong> zostanie automatycznie przesłana na terminal{' '}
+                      <strong>Ingenico Lane 3000 (ECR-EFT)</strong>.
+                    </div>
+                  )}
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button type="button" onClick={() => setShowTerminalModal(false)} className="erp-btn">
+                      Anuluj
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        finalizeSale(
+                          paymentMethod === 'CASH'
+                            ? 'Gotówka w kasie'
+                            : paymentMethod === 'BLIK'
+                            ? 'Terminal płatniczy (BLIK)'
+                            : 'Terminal płatniczy (Karta)'
+                        )
+                      }
+                      className="erp-btn-success"
+                    >
+                      {paymentMethod === 'CASH' ? 'Zatwierdź gotówkę i drukuj' : 'Prześlij kwotę na terminal'}
+                    </button>
                   </div>
-                ) : (
-                  <div className="bg-slate-950 border border-emerald-800/50 rounded-xl p-3 text-xs text-slate-300">
-                    Kwota <strong>{totals.gross.toFixed(2)} PLN</strong> zostanie automatycznie przesłana protokołem ECR-EFT na terminal płatniczy{' '}
-                    <span className="text-emerald-400 font-semibold">Ingenico Lane 3000</span> bez ręcznego przepisywania.
-                  </div>
-                )}
+                </>
+              )}
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowTerminalModal(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
-                  >
-                    Anuluj
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      finalizeSale(
-                        paymentMethod === 'CASH'
-                          ? 'Gotówka w kasie'
-                          : paymentMethod === 'BLIK'
-                          ? 'Terminal płatniczy (BLIK)'
-                          : 'Terminal płatniczy (Karta)'
-                      )
-                    }
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
-                  >
-                    {paymentMethod === 'CASH' ? 'Zatwierdź gotówkę i drukuj' : 'Wyślij kwotę na terminal'}
-                  </button>
+              {terminalStep === 'SENDING' && (
+                <div className="py-6 text-center space-y-2">
+                  <div className="w-9 h-9 rounded-full border-4 border-[#1d467d] border-t-transparent animate-spin mx-auto" />
+                  <div className="font-bold">Komunikacja z terminalem Ingenico ({totals.gross.toFixed(2)} PLN)...</div>
+                  <div className="text-[#64748b]">Oczekiwanie na autoryzację karty / BLIK</div>
                 </div>
-              </>
-            )}
+              )}
 
-            {terminalStep === 'SENDING' && (
-              <div className="py-8 text-center space-y-3">
-                <div className="w-12 h-12 rounded-full border-4 border-emerald-500 border-t-transparent animate-spin mx-auto" />
-                <div className="text-sm font-bold text-white">
-                  Przesłano {totals.gross.toFixed(2)} PLN na terminal Ingenico...
+              {terminalStep === 'DONE' && (
+                <div className="py-6 text-center space-y-2 text-[#1f5932]">
+                  <CheckCircle2 className="w-10 h-10 mx-auto" />
+                  <div className="font-bold">Płatność zatwierdzona • Wydruk fiskalny zakończony</div>
                 </div>
-                <div className="text-xs text-slate-400">Oczekiwanie na zbliżenie karty / kod BLIK klienta</div>
-              </div>
-            )}
-
-            {terminalStep === 'DONE' && (
-              <div className="py-8 text-center space-y-2">
-                <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto" />
-                <div className="text-sm font-bold text-emerald-300">Transakcja zaakceptowana • Fiskalizacja OK</div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* MODAL: Autoryzacja wysokiego rabatu PIN-em Kierownika */}
+      {/* MODAL: PIN Kierownika */}
       {showManagerPinModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
           <form
             onSubmit={handleManagerPinVerify}
-            className="bg-slate-900 border border-amber-600/60 rounded-2xl max-w-sm w-full p-6 space-y-4"
+            className="bg-white border border-[#8e9bab] rounded-[3px] max-w-sm w-full shadow-lg overflow-hidden"
           >
-            <div className="text-sm font-bold text-amber-300 flex items-center gap-2">
-              <UserCheck className="w-5 h-5" />
-              Wymagana autoryzacja Kierownika
+            <div className="bg-[#784b08] text-white px-4 py-2 text-xs font-bold flex items-center gap-1.5">
+              <UserCheck className="w-4 h-4" /> Autoryzacja Kierownika (wysoki rabat)
             </div>
-            <p className="text-xs text-slate-300">
-              Nadanie rabatu <strong>{discountPct}%</strong> przekracza limit stanowiska kasowego ({maxCashierDisc}%). Poproś Kierownika (PIN: <code>2222</code>) lub Właściciela (PIN: <code>1111</code>) o podanie kodu PIN:
-            </p>
-            <input
-              type="password"
-              value={managerPin}
-              onChange={(e) => setManagerPin(e.target.value)}
-              placeholder="Kod PIN Kierownika..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-center font-mono text-lg text-white"
-              autoFocus
-              required
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowManagerPinModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
-              >
-                Anuluj
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold cursor-pointer"
-              >
-                Zatwierdź rabat
-              </button>
+            <div className="p-4 space-y-3 text-xs">
+              <p>
+                Rabat <strong>{discountPct}%</strong> przekracza uprawnienia kasjera ({maxCashierDisc}%). Wprowadź kod PIN Kierownika (<code>2222</code>) lub Właściciela (<code>1111</code>):
+              </p>
+              <input
+                type="password"
+                value={managerPin}
+                onChange={(e) => setManagerPin(e.target.value)}
+                placeholder="Kod PIN..."
+                className="erp-input w-full text-center font-mono !text-base"
+                autoFocus
+                required
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowManagerPinModal(false)} className="erp-btn">
+                  Anuluj
+                </button>
+                <button type="submit" className="erp-btn-primary">
+                  Autoryzuj
+                </button>
+              </div>
             </div>
           </form>
         </div>

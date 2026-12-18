@@ -1,17 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   Building2,
-  KeyRound,
-  ShieldCheck,
+  CheckCircle2,
   CreditCard,
+  Delete,
+  KeyRound,
   Lock,
   Network,
   Plus,
-  Sparkles,
+  ShieldCheck,
   UserCheck,
-  AlertCircle,
-  CheckCircle2,
-  Delete,
 } from 'lucide-react';
 import { api, getServerUrl, setServerUrl } from '../api';
 import { CompanyInfo, ROLE_LABELS, UserAccount } from '../types';
@@ -47,19 +46,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
   const [infoMsg, setInfoMsg] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
 
-  // LAN remote workstation modal
   const [showLanModal, setShowLanModal] = useState(false);
   const [customServerUrl, setCustomServerUrl] = useState(getServerUrl());
 
-  // New company modal
   const [showNewCompany, setShowNewCompany] = useState(false);
   const [newComp, setNewComp] = useState({ name: '', nip: '', city: 'Warszawa', address: '' });
 
-  // Forgot password / Recovery Key modal
   const [showRecovery, setShowRecovery] = useState(false);
   const [recoveryTab, setRecoveryTab] = useState<'EMPLOYEE' | 'OWNER'>('EMPLOYEE');
   const [forgotLogin, setForgotLogin] = useState('kasjer');
-  const [forgotNote, setForgotNote] = useState('Zapomniałem hasła / kodu PIN do stanowiska');
+  const [forgotNote, setForgotNote] = useState('Prośba o reset hasła / kodu PIN');
   const [recoveryKey, setRecoveryKey] = useState('');
   const [newOwnerPass, setNewOwnerPass] = useState('');
   const [newOwnerPin, setNewOwnerPin] = useState('1111');
@@ -73,7 +69,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
         setSelectedCompanyId(data.companies[0].id);
       }
     } catch (e: any) {
-      setError(`Brak połączenia z lokalną bazą danych SQLite (${getServerUrl()}): ${e.message}`);
+      setError(`Błąd połączenia z bazą danych (${getServerUrl()}): ${e.message}`);
     }
   };
 
@@ -174,600 +170,577 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
       setCompanies(res.companies);
       setSelectedCompanyId(res.company.id);
       setShowNewCompany(false);
-      setInfoMsg(`Utworzono nową lokalną bazę SQLite dla podmiotu: ${res.company.name}`);
+      setInfoMsg(`Utworzono bazę danych nowego podmiotu: ${res.company.name}`);
     } catch (err: any) {
       setError(err.message);
     }
   };
 
   return (
-    <div className="min-h-screen w-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6 relative overflow-y-auto">
-      {/* Subtle ambient background */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-950/50 via-slate-950 to-slate-950 pointer-events-none" />
+    <div className="min-h-screen w-screen bg-[#d6dce4] text-[#1e242b] flex flex-col justify-between">
+      {/* Classic top system strip */}
+      <div className="bg-[#1d467d] text-white px-4 py-1.5 text-xs flex items-center justify-between border-b border-[#122e54]">
+        <div className="font-semibold">
+          FaktuFlow ERP 2026 — Zintegrowany System Handlowo-Magazynowy i Księgowy (Windows)
+        </div>
+        <div className="text-[#d2e0f5]">Grupa 2: Piotr Ziemianin, Bartłomiej Fiedor</div>
+      </div>
 
-      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden backdrop-blur">
-        {/* Left Branding & Role Quick-Switch Demo Panel */}
-        <div className="lg:col-span-5 bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-7 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-600/30 font-black text-xl tracking-tight">
+      {/* Centered Classic Windows Dialog Box */}
+      <div className="flex-1 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="w-full max-w-4xl bg-white border border-[#8e9bab] rounded-[3px] shadow-md overflow-hidden">
+          {/* Classic Windows Dialog Titlebar */}
+          <div className="bg-gradient-to-r from-[#1d467d] to-[#2b5c9e] text-white px-4 py-2.5 flex items-center justify-between border-b border-[#163763]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-6 h-6 bg-white text-[#1d467d] rounded-[2px] font-bold text-xs flex items-center justify-center border border-[#cdd7e6]">
                 FF
               </div>
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-                  FaktuFlow <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-medium">Desktop Windows</span>
-                </h1>
-                <p className="text-xs text-slate-400">Sprzedaż POS • Magazyn • KSeF • Asystent AI</p>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed mb-5 bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
-              Zintegrowany system handlowo-magazynowy z lokalną bazą danych <strong>SQLite</strong> oraz obsługą pracy wielostanowiskowej w sieci lokalnej <strong>LAN</strong> (Biuro • Kasa POS • Magazyn • Księgowość).
-            </p>
-
-            {/* Quick demo account selector for testing all 4 role groups */}
-            <div className="mb-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
-                <span>Konta w wybranym podmiocie (kliknij, aby wybrać)</span>
-                <span className="text-indigo-400">4 grupy ról</span>
-              </div>
-              <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-                {users.map((u) => {
-                  const demo = DEMO_CREDENTIALS[u.login];
-                  const isSelected = login === u.login && mode === 'STANDARD';
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        setLogin(u.login);
-                        if (demo) setPassword(demo.pass);
-                        setError('');
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-lg border transition flex items-center justify-between ${
-                        isSelected
-                          ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                          : 'bg-slate-900/60 border-slate-800/80 hover:border-slate-700 text-slate-300'
-                      }`}
-                    >
-                      <div>
-                        <div className="text-xs font-semibold flex items-center gap-1.5">
-                          <span>{u.full_name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">({u.login})</span>
-                        </div>
-                        <div className="text-[11px] text-indigo-300/90">{ROLE_LABELS[u.role]}</div>
-                      </div>
-                      {demo && (
-                        <div className="text-right text-[10px] font-mono text-slate-400">
-                          <div>PIN: {demo.pin}</div>
-                          <div>{u.card_code}</div>
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Local DB & LAN Workstation bar */}
-          <div className="pt-4 border-t border-slate-800/80 text-[11px] text-slate-400 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Baza SQLite aktywna (LAN: {lanInfo.ips[0]}:{lanInfo.port})
+              <span className="font-bold text-sm tracking-tight">
+                Autoryzacja operatora i wybór podmiotu (bazy firmy)
               </span>
-              <button
-                type="button"
-                onClick={() => setShowLanModal(true)}
-                className="text-indigo-400 hover:text-indigo-300 underline flex items-center gap-1 cursor-pointer"
-              >
-                <Network className="w-3.5 h-3.5" /> Sieć LAN
-              </button>
             </div>
-            <div className="text-[10px] text-slate-500 truncate">
-              Autorzy specyfikacji: Piotr Ziemianin, Bartłomiej Fiedor (Grupa 2)
-            </div>
+            <span className="text-[11px] bg-[#153561] px-2 py-0.5 rounded-[2px] border border-[#3a6bb0]">
+              Wersja 1.1 Classic ERP • KSeF 2.0
+            </span>
           </div>
-        </div>
 
-        {/* Right Authentication Form */}
-        <div className="lg:col-span-7 p-7 flex flex-col justify-between">
-          <div>
-            {/* Company (Podmiot) Selector */}
-            <div className="mb-5">
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-indigo-400" />
-                  1. Wybierz podmiot (lokalną bazę danych firmy)
-                </label>
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            {/* Left Column: Accounts Directory Table */}
+            <div className="lg:col-span-5 bg-[#f3f5f8] p-4 border-b lg:border-b-0 lg:border-r border-[#c5ccd6] flex flex-col justify-between">
+              <div>
+                <div className="text-xs font-bold text-[#1e293b] mb-1">
+                  Lista operatorów w wybranym podmiocie
+                </div>
+                <p className="text-[11px] text-[#475569] mb-3">
+                  Kliknij wiersz operatora, aby szybko uzupełnić login (dane testowe dla 4 grup uprawnień):
+                </p>
+
+                <div className="border border-[#b8c2cf] bg-white rounded-[2px] overflow-hidden max-h-72 overflow-y-auto">
+                  <table className="erp-table">
+                    <thead>
+                      <tr>
+                        <th>Operator</th>
+                        <th>Rola</th>
+                        <th>PIN / Karta</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map((u) => {
+                        const demo = DEMO_CREDENTIALS[u.login];
+                        const isSelected = login === u.login && mode === 'STANDARD';
+                        return (
+                          <tr
+                            key={u.id}
+                            onClick={() => {
+                              setLogin(u.login);
+                              if (demo) setPassword(demo.pass);
+                              setError('');
+                            }}
+                            className={`cursor-pointer ${isSelected ? 'erp-row-selected' : ''}`}
+                          >
+                            <td>
+                              <div className="font-semibold">{u.full_name}</div>
+                              <div className="text-[10px] text-[#64748b] font-mono">login: {u.login}</div>
+                            </td>
+                            <td className="text-[11px]">{ROLE_LABELS[u.role].split('(')[0]}</td>
+                            <td className="font-mono text-[11px]">
+                              {demo ? demo.pin : '----'}
+                              <div className="text-[10px] text-[#64748b]">{u.card_code}</div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-[#cbd3de] text-[11px] text-[#475569] flex items-center justify-between">
+                <span>
+                  Baza: <strong className="text-[#1f5932]">SQLite ({lanInfo.ips[0]}:{lanInfo.port})</strong>
+                </span>
                 <button
                   type="button"
-                  onClick={() => setShowNewCompany(true)}
-                  className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 cursor-pointer"
+                  onClick={() => setShowLanModal(true)}
+                  className="erp-btn !py-0.5 !px-2 !text-[11px]"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Nowy podmiot
+                  <Network className="w-3.5 h-3.5 text-[#1d467d]" /> Konfiguracja LAN
                 </button>
               </div>
-              <select
-                value={selectedCompanyId}
-                onChange={(e) => setSelectedCompanyId(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500"
-              >
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} — NIP: {c.nip} ({c.dbFile})
-                  </option>
-                ))}
-              </select>
             </div>
 
-            {/* Login Mode Switcher */}
-            <div className="grid grid-cols-2 gap-2 p-1 bg-slate-950 border border-slate-800 rounded-xl mb-5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('STANDARD');
-                  setError('');
-                }}
-                className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${
-                  mode === 'STANDARD'
-                    ? 'bg-indigo-600 text-white shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <UserCheck className="w-4 h-4" />
-                Logowanie standardowe
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('POS_PIN');
-                  setPin('');
-                  setError('');
-                }}
-                className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${
-                  mode === 'POS_PIN'
-                    ? 'bg-emerald-600 text-white shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <CreditCard className="w-4 h-4" />
-                Szybkie logowanie POS (PIN / Karta)
-              </button>
-            </div>
-
-            {error && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-950/70 border border-rose-700/70 text-rose-200 text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            {infoMsg && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-950/70 border border-emerald-700/70 text-emerald-200 text-xs flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>{infoMsg}</span>
-              </div>
-            )}
-
-            {mode === 'STANDARD' ? (
-              <form onSubmit={handleStandardLogin} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Konto pracownicze lub login
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <select
-                      value={users.some((u) => u.login === login) ? login : ''}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setLogin(val);
-                        if (DEMO_CREDENTIALS[val]) setPassword(DEMO_CREDENTIALS[val].pass);
-                      }}
-                      className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500"
-                    >
-                      <option value="" disabled>
-                        Wybierz z listy...
-                      </option>
-                      {users.map((u) => (
-                        <option key={u.id} value={u.login}>
-                          {u.full_name} ({u.login})
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      value={login}
-                      onChange={(e) => setLogin(e.target.value)}
-                      placeholder="lub wpisz login ręcznie..."
-                      className="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Hasło dostępu</label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3" />
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Wprowadź hasło..."
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition cursor-pointer"
-                >
-                  {loading ? 'Weryfikacja uprawnień...' : 'Zaloguj do systemu FaktuFlow'}
-                </button>
-              </form>
-            ) : (
-              /* Quick POS Login: Numeric PIN Keypad & Employee RFID Card Badge tap */
-              <div className="space-y-4">
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
-                  <div className="text-[11px] text-slate-400 mb-1">
-                    Wprowadź 4-cyfrowy kod PIN kasjera lub zbliż kartę pracowniczą
-                  </div>
-                  <div className="flex justify-center gap-3 my-2">
-                    {[0, 1, 2, 3].map((i) => (
-                      <div
-                        key={i}
-                        className={`w-10 h-10 rounded-xl border flex items-center justify-center text-lg font-bold ${
-                          pin.length > i
-                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                            : 'border-slate-700 bg-slate-900 text-slate-600'
-                        }`}
-                      >
-                        {pin.length > i ? '●' : '–'}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 max-w-xs mx-auto">
-                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+            {/* Right Column: Login Form */}
+            <div className="lg:col-span-7 p-5 bg-white flex flex-col justify-between">
+              <div>
+                {/* Step 1: Company selector */}
+                <div className="mb-4 pb-3 border-b border-[#e1e6ed]">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-[#1e293b] flex items-center gap-1.5">
+                      <Building2 className="w-4 h-4 text-[#1d467d]" />
+                      1. Podmiot gospodarczy (baza danych firmy):
+                    </label>
                     <button
-                      key={digit}
                       type="button"
-                      onClick={() => appendPinDigit(digit)}
-                      className="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:bg-emerald-600 text-white font-bold text-lg transition cursor-pointer"
+                      onClick={() => setShowNewCompany(true)}
+                      className="erp-btn !py-0.5 !px-2 !text-[11px]"
                     >
-                      {digit}
+                      <Plus className="w-3 h-3" /> Nowy podmiot
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setPin('')}
-                    className="py-3 rounded-xl bg-slate-900 hover:bg-rose-950 text-rose-300 text-xs font-semibold cursor-pointer"
-                  >
-                    Wyczyść
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => appendPinDigit('0')}
-                    className="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-lg cursor-pointer"
-                  >
-                    0
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPin((p) => p.slice(0, -1))}
-                    className="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 flex items-center justify-center cursor-pointer"
-                  >
-                    <Delete className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Employee Card Reader Simulation */}
-                <div className="pt-2 border-t border-slate-800">
-                  <div className="text-[11px] text-slate-400 mb-2 flex items-center gap-1.5">
-                    <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
-                    Czytnik kart/identyfikatorów RFID (kliknij, aby zasymulować zbliżenie karty):
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {users.map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => handlePinSubmit(undefined, u.card_code)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-950 hover:bg-emerald-950/60 border border-slate-700 hover:border-emerald-500 text-[11px] text-slate-200 transition cursor-pointer"
-                      >
-                        <span className="font-mono text-emerald-400">{u.card_code}</span> • {u.full_name.split(' ')[0]}
-                      </button>
+                  <select
+                    value={selectedCompanyId}
+                    onChange={(e) => setSelectedCompanyId(e.target.value)}
+                    className="erp-input w-full font-semibold"
+                  >
+                    {companies.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} (NIP: {c.nip}) — plik: {c.dbFile}
+                      </option>
                     ))}
-                  </div>
+                  </select>
                 </div>
-              </div>
-            )}
-          </div>
 
-          {/* Footer: Forgot Password & Security Info */}
-          <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs">
-            <button
-              type="button"
-              onClick={() => {
-                setShowRecovery(true);
-                setError('');
-              }}
-              className="text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1.5 cursor-pointer"
-            >
-              <KeyRound className="w-4 h-4" />
-              Zapomniałem hasła / Odzyskiwanie dostępu
-            </button>
-            <span className="text-slate-500 flex items-center gap-1">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
-              Szyfrowana kontrola ról
-            </span>
+                {/* Classic Folder-Style Mode Tabs */}
+                <div className="flex border-b border-[#b8c2cf] mb-4 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('STANDARD');
+                      setError('');
+                    }}
+                    className={`px-3.5 py-1.5 text-xs font-bold border border-b-0 rounded-t-[2px] flex items-center gap-1.5 cursor-pointer ${
+                      mode === 'STANDARD'
+                        ? 'bg-white border-[#b8c2cf] text-[#1d467d] -mb-px pb-[7px]'
+                        : 'bg-[#e9edf2] border-[#cbd3de] text-[#475569] hover:bg-[#f1f4f8]'
+                    }`}
+                  >
+                    <UserCheck className="w-3.5 h-3.5" /> Logowanie standardowe (Biuro / Magazyn)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('POS_PIN');
+                      setPin('');
+                      setError('');
+                    }}
+                    className={`px-3.5 py-1.5 text-xs font-bold border border-b-0 rounded-t-[2px] flex items-center gap-1.5 cursor-pointer ${
+                      mode === 'POS_PIN'
+                        ? 'bg-white border-[#b8c2cf] text-[#1f5932] -mb-px pb-[7px]'
+                        : 'bg-[#e9edf2] border-[#cbd3de] text-[#475569] hover:bg-[#f1f4f8]'
+                    }`}
+                  >
+                    <CreditCard className="w-3.5 h-3.5" /> Stanowisko kasowe POS (Kod PIN / Karta)
+                  </button>
+                </div>
+
+                {error && (
+                  <div className="mb-3 p-2.5 rounded-[2px] bg-[#fbeaea] border border-[#dc9e9e] text-[#8c2020] text-xs flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                {infoMsg && (
+                  <div className="mb-3 p-2.5 rounded-[2px] bg-[#e6f3ea] border border-[#9fc9ac] text-[#1f5932] text-xs flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{infoMsg}</span>
+                  </div>
+                )}
+
+                {mode === 'STANDARD' ? (
+                  <form onSubmit={handleStandardLogin} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-[#334155] mb-1">
+                          Wybór operatora z listy:
+                        </label>
+                        <select
+                          value={users.some((u) => u.login === login) ? login : ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setLogin(val);
+                            if (DEMO_CREDENTIALS[val]) setPassword(DEMO_CREDENTIALS[val].pass);
+                          }}
+                          className="erp-input w-full"
+                        >
+                          <option value="" disabled>
+                            -- wybierz konto --
+                          </option>
+                          {users.map((u) => (
+                            <option key={u.id} value={u.login}>
+                              {u.full_name} ({u.login})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-[#334155] mb-1">
+                          Login operatora:
+                        </label>
+                        <input
+                          type="text"
+                          value={login}
+                          onChange={(e) => setLogin(e.target.value)}
+                          className="erp-input w-full font-mono"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#334155] mb-1">Hasło dostępu:</label>
+                      <div className="relative">
+                        <Lock className="w-3.5 h-3.5 text-[#64748b] absolute left-2.5 top-2" />
+                        <input
+                          type="password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className="erp-input w-full !pl-8"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-2 flex items-center justify-end gap-2">
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="erp-btn-primary !px-6 !py-2"
+                      >
+                        {loading ? 'Logowanie...' : 'OK — Zaloguj do programu'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="bg-[#f4f6f9] border border-[#c5ccd6] rounded-[2px] p-2.5 text-center">
+                      <div className="text-[11px] text-[#475569] mb-1.5">
+                        Wpisz 4-cyfrowy kod PIN sprzedawcy lub użyj identyfikatora zbliżeniowego
+                      </div>
+                      <div className="flex justify-center gap-2">
+                        {[0, 1, 2, 3].map((i) => (
+                          <div
+                            key={i}
+                            className={`w-9 h-9 rounded-[2px] border flex items-center justify-center text-base font-bold ${
+                              pin.length > i
+                                ? 'border-[#1d467d] bg-[#dce7f7] text-[#1d467d]'
+                                : 'border-[#b8c2cf] bg-white text-[#94a3b8]'
+                            }`}
+                          >
+                            {pin.length > i ? '●' : ''}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5 max-w-[230px] mx-auto">
+                      {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                        <button
+                          key={digit}
+                          type="button"
+                          onClick={() => appendPinDigit(digit)}
+                          className="erp-btn justify-center !py-2.5 !text-sm !font-bold"
+                        >
+                          {digit}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setPin('')}
+                        className="erp-btn-danger justify-center !py-2 !text-[11px]"
+                      >
+                        Czyść
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => appendPinDigit('0')}
+                        className="erp-btn justify-center !py-2.5 !text-sm !font-bold"
+                      >
+                        0
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPin((p) => p.slice(0, -1))}
+                        className="erp-btn justify-center !py-2"
+                      >
+                        <Delete className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#e1e6ed]">
+                      <div className="text-[11px] font-semibold text-[#475569] mb-1.5">
+                        Symulacja czytnika kart pracowniczych (kliknij kartę):
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {users.map((u) => (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => handlePinSubmit(undefined, u.card_code)}
+                            className="erp-btn !py-1 !px-2 !text-[11px]"
+                          >
+                            <span className="font-mono text-[#1d467d] font-bold">{u.card_code}</span> ({u.full_name.split(' ')[0]})
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 pt-3 border-t border-[#e1e6ed] flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowRecovery(true);
+                    setError('');
+                  }}
+                  className="text-[#1d467d] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" /> Zapomniałem hasła / Klucz ratunkowy
+                </button>
+                <span className="text-[#64748b] text-[11px] flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#1f5932]" /> Kontrola dostępu wg ról
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* MODAL: Zapomniałem hasła (Employee Request + Owner Local Recovery Key) */}
-      {showRecovery && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2 mb-1">
-              <KeyRound className="w-5 h-5 text-amber-400" />
-              Odzyskiwanie dostępu („Zapomniałem hasła”)
-            </h2>
-            <p className="text-xs text-slate-400 mb-4">
-              Wybierz tryb odzyskiwania zgodny ze swoją rolą w systemie FaktuFlow.
-            </p>
+      {/* Bottom status bar */}
+      <div className="bg-[#e7ecf2] border-t border-[#b8c2cf] px-4 py-1 text-[11px] text-[#475569] flex items-center justify-between">
+        <span>Stan połączenia: Gotowy ({getServerUrl()})</span>
+        <span>Baza lokalna SQLite / Obsługa wielostanowiskowa LAN</span>
+      </div>
 
-            <div className="grid grid-cols-2 gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800 mb-4">
-              <button
-                type="button"
-                onClick={() => setRecoveryTab('EMPLOYEE')}
-                className={`py-2 px-3 rounded-lg text-xs font-semibold cursor-pointer ${
-                  recoveryTab === 'EMPLOYEE' ? 'bg-indigo-600 text-white' : 'text-slate-400'
-                }`}
-              >
-                Pracownik / Kierownik
-              </button>
-              <button
-                type="button"
-                onClick={() => setRecoveryTab('OWNER')}
-                className={`py-2 px-3 rounded-lg text-xs font-semibold cursor-pointer ${
-                  recoveryTab === 'OWNER' ? 'bg-amber-600 text-white' : 'text-slate-400'
-                }`}
-              >
-                Główny Administrator (Klucz)
+      {/* MODAL: Zapomniałem hasła */}
+      {showRecovery && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-lg w-full shadow-lg overflow-hidden">
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
+              <span>Odzyskiwanie dostępu do konta („Zapomniałem hasła”)</span>
+              <button type="button" onClick={() => setShowRecovery(false)} className="cursor-pointer">
+                ✕
               </button>
             </div>
+            <div className="p-4 space-y-3 text-xs">
+              <div className="flex gap-1 border-b border-[#cbd3de]">
+                <button
+                  type="button"
+                  onClick={() => setRecoveryTab('EMPLOYEE')}
+                  className={`px-3 py-1.5 font-bold border border-b-0 rounded-t-[2px] cursor-pointer ${
+                    recoveryTab === 'EMPLOYEE' ? 'bg-white border-[#cbd3de] text-[#1d467d]' : 'bg-[#eef1f5] text-[#475569]'
+                  }`}
+                >
+                  Zwykły pracownik / Kierownik
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecoveryTab('OWNER')}
+                  className={`px-3 py-1.5 font-bold border border-b-0 rounded-t-[2px] cursor-pointer ${
+                    recoveryTab === 'OWNER' ? 'bg-white border-[#cbd3de] text-[#784b08]' : 'bg-[#eef1f5] text-[#475569]'
+                  }`}
+                >
+                  Główny Administrator (Klucz ratunkowy)
+                </button>
+              </div>
 
-            {recoveryTab === 'EMPLOYEE' ? (
-              <form onSubmit={handleEmployeeResetRequest} className="space-y-3">
-                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300">
-                  Zwykłym pracownikom hasło lub kod PIN resetuje Administrator lub Kierownik w sekcji{' '}
-                  <strong>Administracja i Ustawienia</strong>. Wyślij powiadomienie na pulpit administratora:
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Twój login pracowniczy</label>
-                  <input
-                    type="text"
-                    value={forgotLogin}
-                    onChange={(e) => setForgotLogin(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Notatka dla administratora</label>
-                  <input
-                    type="text"
-                    value={forgotNote}
-                    onChange={(e) => setForgotNote(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowRecovery(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
-                  >
-                    Anuluj
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Wyślij prośbę o reset do Administratora
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={handleOwnerKeyRecovery} className="space-y-3">
-                <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-700/50 text-xs text-amber-200 space-y-1">
-                  <div>
-                    Główny Administrator (Właściciel) odzyskuje dostęp za pomocą <strong>lokalnego klucza ratunkowego</strong> wygenerowanego podczas pierwszej instalacji systemu (zapisanego w pliku <code>data/KLUCZ_RATUNKOWY_OWNER.txt</code>).
-                  </div>
-                  <div className="text-[11px] text-amber-300/90 font-mono">
-                    Klucz demonstracyjny tej instalacji: FF-RATUNEK-2026-9X4K-77M2
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Lokalny Klucz Ratunkowy</label>
-                  <input
-                    type="text"
-                    value={recoveryKey}
-                    onChange={(e) => setRecoveryKey(e.target.value)}
-                    placeholder="np. FF-RATUNEK-2026-9X4K-77M2"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-amber-300"
-                    required
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs text-slate-400 mb-1">Nowe hasło Właściciela</label>
-                    <input
-                      type="password"
-                      value={newOwnerPass}
-                      onChange={(e) => setNewOwnerPass(e.target.value)}
-                      placeholder="Min. 4 znaki"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                      required
-                    />
+              {recoveryTab === 'EMPLOYEE' ? (
+                <form onSubmit={handleEmployeeResetRequest} className="space-y-3">
+                  <div className="p-2.5 bg-[#f4f6f9] border border-[#cbd3de] text-[#334155]">
+                    Hasło lub kod PIN pracownika resetuje Administrator / Kierownik w module{' '}
+                    <strong>Administracja i Ustawienia</strong>. Wyślij zgłoszenie:
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Nowy PIN POS</label>
+                    <label className="block font-semibold mb-1">Login pracownika:</label>
                     <input
                       type="text"
-                      maxLength={6}
-                      value={newOwnerPin}
-                      onChange={(e) => setNewOwnerPin(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white"
+                      value={forgotLogin}
+                      onChange={(e) => setForgotLogin(e.target.value)}
+                      className="erp-input w-full"
                       required
                     />
                   </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowRecovery(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
-                  >
-                    Anuluj
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Zweryfikuj klucz i zresetuj hasło Właściciela
-                  </button>
-                </div>
-              </form>
-            )}
+                  <div>
+                    <label className="block font-semibold mb-1">Uwagi dla administratora:</label>
+                    <input
+                      type="text"
+                      value={forgotNote}
+                      onChange={(e) => setForgotNote(e.target.value)}
+                      className="erp-input w-full"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button type="button" onClick={() => setShowRecovery(false)} className="erp-btn">
+                      Anuluj
+                    </button>
+                    <button type="submit" className="erp-btn-primary">
+                      Wyślij zgłoszenie resetu
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleOwnerKeyRecovery} className="space-y-3">
+                  <div className="p-2.5 bg-[#fdf3e1] border border-[#dfc088] text-[#5c3904] space-y-1">
+                    <div>
+                      Główny Administrator odzyskuje dostęp za pomocą lokalnego klucza wygenerowanego przy instalacji (plik{' '}
+                      <code>data/KLUCZ_RATUNKOWY_OWNER.txt</code>).
+                    </div>
+                    <div className="font-mono font-bold">Klucz tej instalacji: FF-RATUNEK-2026-9X4K-77M2</div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Klucz ratunkowy:</label>
+                    <input
+                      type="text"
+                      value={recoveryKey}
+                      onChange={(e) => setRecoveryKey(e.target.value)}
+                      placeholder="FF-RATUNEK-2026-9X4K-77M2"
+                      className="erp-input w-full font-mono"
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold mb-1">Nowe hasło Właściciela:</label>
+                      <input
+                        type="password"
+                        value={newOwnerPass}
+                        onChange={(e) => setNewOwnerPass(e.target.value)}
+                        className="erp-input w-full"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Nowy kod PIN:</label>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={newOwnerPin}
+                        onChange={(e) => setNewOwnerPin(e.target.value)}
+                        className="erp-input w-full font-mono"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button type="button" onClick={() => setShowRecovery(false)} className="erp-btn">
+                      Anuluj
+                    </button>
+                    <button type="submit" className="erp-btn-primary">
+                      Zresetuj hasło Właściciela
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* MODAL: Konfiguracja połączenia wielostanowiskowego LAN */}
+      {/* MODAL: LAN */}
       {showLanModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Network className="w-5 h-5 text-indigo-400" />
-              Praca na pojedynczym PC lub w sieci LAN
-            </h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Ten komputer udostępnia bazę SQLite dla innych stanowisk (kasa sklepowa, magazyn, biuro) w sieci lokalnej pod adresem:
-              <span className="block mt-1 font-mono text-emerald-400">
-                http://{lanInfo.ips[0]}:{lanInfo.port}
-              </span>
-            </p>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">
-                Adres serwera bazy danych (lokalny lub inne stanowisko w LAN)
-              </label>
-              <input
-                type="text"
-                value={customServerUrl}
-                onChange={(e) => setCustomServerUrl(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-white"
-              />
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold">
+              Ustawienia pracy wielostanowiskowej w sieci LAN
             </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowLanModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
-              >
-                Zamknij
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setServerUrl(customServerUrl);
-                  setShowLanModal(false);
-                  loadCompanies();
-                }}
-                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
-              >
-                Zapisz i połącz
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: Dodawanie nowego podmiotu (nowej bazy SQLite) */}
-      {showNewCompany && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCreateCompany}
-            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-3"
-          >
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-indigo-400" />
-              Utwórz nowy podmiot (bazę firmy SQLite)
-            </h3>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Nazwa firmy</label>
-              <input
-                type="text"
-                value={newComp.name}
-                onChange={(e) => setNewComp({ ...newComp, name: e.target.value })}
-                placeholder="np. Hurtownia Elektryczna Volt Sp. z o.o."
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="p-4 space-y-3 text-xs">
+              <p className="text-[#334155]">
+                Adres bieżącego serwera bazy SQLite w sieci lokalnej:
+                <span className="block mt-1 font-mono font-bold text-[#1d467d]">
+                  http://{lanInfo.ips[0]}:{lanInfo.port}
+                </span>
+              </p>
               <div>
-                <label className="block text-xs text-slate-400 mb-1">NIP</label>
+                <label className="block font-semibold mb-1">Adres docelowego serwera LAN:</label>
                 <input
                   type="text"
-                  value={newComp.nip}
-                  onChange={(e) => setNewComp({ ...newComp, nip: e.target.value })}
-                  placeholder="10 cyfr"
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+                  value={customServerUrl}
+                  onChange={(e) => setCustomServerUrl(e.target.value)}
+                  className="erp-input w-full font-mono"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowLanModal(false)} className="erp-btn">
+                  Zamknij
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setServerUrl(customServerUrl);
+                    setShowLanModal(false);
+                    loadCompanies();
+                  }}
+                  className="erp-btn-primary"
+                >
+                  Zapisz adres
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Nowy podmiot */}
+      {showNewCompany && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateCompany}
+            className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden"
+          >
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold">
+              Rejestracja nowego podmiotu (nowa baza SQLite)
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Pełna nazwa firmy:</label>
+                <input
+                  type="text"
+                  value={newComp.name}
+                  onChange={(e) => setNewComp({ ...newComp, name: e.target.value })}
+                  className="erp-input w-full"
                   required
                 />
               </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">NIP:</label>
+                  <input
+                    type="text"
+                    value={newComp.nip}
+                    onChange={(e) => setNewComp({ ...newComp, nip: e.target.value })}
+                    className="erp-input w-full font-mono"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Miejscowość:</label>
+                  <input
+                    type="text"
+                    value={newComp.city}
+                    onChange={(e) => setNewComp({ ...newComp, city: e.target.value })}
+                    className="erp-input w-full"
+                  />
+                </div>
+              </div>
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Miasto</label>
+                <label className="block font-semibold mb-1">Ulica i numer:</label>
                 <input
                   type="text"
-                  value={newComp.city}
-                  onChange={(e) => setNewComp({ ...newComp, city: e.target.value })}
-                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+                  value={newComp.address}
+                  onChange={(e) => setNewComp({ ...newComp, address: e.target.value })}
+                  className="erp-input w-full"
                 />
               </div>
-            </div>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Adres siedziby</label>
-              <input
-                type="text"
-                value={newComp.address}
-                onChange={(e) => setNewComp({ ...newComp, address: e.target.value })}
-                placeholder="ul. Przykładowa 10, 00-001 Warszawa"
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowNewCompany(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
-              >
-                Anuluj
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
-              >
-                Utwórz bazę SQLite
-              </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowNewCompany(false)} className="erp-btn">
+                  Anuluj
+                </button>
+                <button type="submit" className="erp-btn-primary">
+                  Utwórz bazę podmiotu
+                </button>
+              </div>
             </div>
           </form>
         </div>

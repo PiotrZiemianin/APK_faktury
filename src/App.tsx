@@ -5,6 +5,8 @@ import {
   Boxes,
   CreditCard,
   FileCheck2,
+  HelpCircle,
+  Keyboard,
   LogOut,
   RefreshCw,
   Settings,
@@ -39,37 +41,42 @@ import {
 interface NavItem {
   id: SectionId;
   label: string;
+  hotkey?: string;
   badge?: (d: BootstrapData) => number;
   icon: React.ReactNode;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'sales', label: '1. Sprzedaż', icon: <Store className="w-4 h-4" /> },
-  { id: 'pos', label: '   Stanowisko POS', icon: <ShoppingCart className="w-4 h-4" /> },
+  { id: 'sales', label: '1. Sprzedaż (Rejestr)', hotkey: 'F2', icon: <Store className="w-4 h-4" /> },
+  { id: 'pos', label: '   Stanowisko Kasowe POS', hotkey: 'F1', icon: <ShoppingCart className="w-4 h-4" /> },
   {
     id: 'warehouse',
     label: '2. Magazyn i Asortyment',
+    hotkey: 'F3',
     icon: <Boxes className="w-4 h-4" />,
     badge: (d) => d.products.filter((p) => p.min_stock > 0 && p.stock_main <= p.min_stock).length,
   },
   {
     id: 'invoicing',
     label: '3. Fakturowanie i KSeF',
+    hotkey: 'F4',
     icon: <FileCheck2 className="w-4 h-4" />,
     badge: (d) => d.documents.filter((x) => x.ksef_status === 'OFFLINE_QUEUE' || x.status !== 'APPROVED').length,
   },
-  { id: 'contractors', label: '4. Kontrahenci i Lojalność', icon: <Users className="w-4 h-4" /> },
+  { id: 'contractors', label: '4. Kontrahenci i Lojalność', hotkey: 'F6', icon: <Users className="w-4 h-4" /> },
   {
     id: 'finance',
     label: '5. Finanse i Rozrachunki',
+    hotkey: 'F7',
     icon: <Wallet className="w-4 h-4" />,
     badge: (d) => d.financeOps.filter((f) => f.status === 'UNMATCHED').length,
   },
-  { id: 'reports', label: '6. Raporty i Eksport JPK', icon: <BarChart3 className="w-4 h-4" /> },
-  { id: 'ai', label: '7. Wbudowany Asystent AI', icon: <Bot className="w-4 h-4" /> },
+  { id: 'reports', label: '6. Raporty i Eksport JPK', hotkey: 'F8', icon: <BarChart3 className="w-4 h-4" /> },
+  { id: 'ai', label: '7. Wbudowany Asystent AI', hotkey: 'F9', icon: <Bot className="w-4 h-4" /> },
   {
     id: 'admin',
     label: '8. Administracja i Sprzęt',
+    hotkey: 'F10',
     icon: <Settings className="w-4 h-4" />,
     badge: (d) => d.resetRequests.filter((r) => r.status === 'OPEN').length,
   },
@@ -80,13 +87,22 @@ export const App: React.FC = () => {
   const [user, setUser] = useState<UserAccount | null>(null);
   const [data, setData] = useState<BootstrapData | null>(null);
   const [activeSection, setActiveSection] = useState<SectionId>('sales');
-  const [aiDrawerOpen, setAiDrawerOpen] = useState<boolean>(true);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState<boolean>(false);
   const [printDoc, setPrintDoc] = useState<SalesDocument | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
 
-  // Quick shift-switch PIN modal (without leaving workstation)
   const [showShiftModal, setShowShiftModal] = useState(false);
   const [shiftPin, setShiftPin] = useState('');
+  const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const [insertSignal, setInsertSignal] = useState(0);
+  const [clock, setClock] = useState(() => new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }));
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setClock(new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }));
+    }, 15000);
+    return () => clearInterval(t);
+  }, []);
 
   const notify = useCallback((msg: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ msg, type });
@@ -106,6 +122,68 @@ export const App: React.FC = () => {
       refreshData().catch((e) => notify(e.message, 'error'));
     }
   }, [company, user, refreshData, notify]);
+
+  // Classic Polish ERP Keyboard Shortcuts (Subiekt GT / Comarch Optima / Wapro Mag standard)
+  useEffect(() => {
+    if (!user || !company) return;
+    const allowed = ROLE_ALLOWED_SECTIONS[user.role];
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName || '';
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+      if (e.key === 'Escape') {
+        setPrintDoc(null);
+        setShowShiftModal(false);
+        setShowShortcutsHelp(false);
+        return;
+      }
+
+      if (e.key === 'F5') {
+        e.preventDefault();
+        refreshData().then(() => notify('Odświeżono dane z bazy [F5].', 'info'));
+        return;
+      }
+
+      if (e.key === 'F9') {
+        e.preventDefault();
+        setAiDrawerOpen((v) => !v);
+        return;
+      }
+
+      if (isTyping) return;
+
+      const keyMap: Record<string, SectionId> = {
+        F1: 'pos',
+        F2: 'sales',
+        F3: 'warehouse',
+        F4: 'invoicing',
+        F6: 'contractors',
+        F7: 'finance',
+        F8: 'reports',
+        F10: 'admin',
+      };
+
+      if (keyMap[e.key]) {
+        e.preventDefault();
+        const target = keyMap[e.key];
+        if (allowed.includes(target)) {
+          setActiveSection(target);
+        } else {
+          notify('Brak uprawnień roli do wybranego modułu.', 'error');
+        }
+        return;
+      }
+
+      if (e.key === 'Insert' || (e.ctrlKey && e.key.toLowerCase() === 'n')) {
+        e.preventDefault();
+        setInsertSignal((n) => n + 1);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user, company, refreshData, notify]);
 
   const handleAuthenticated = (comp: CompanyInfo, usr: UserAccount, openPosDirectly?: boolean) => {
     setSessionContext(comp.id, usr);
@@ -133,8 +211,8 @@ export const App: React.FC = () => {
     await refreshData();
     notify(
       next === 'true'
-        ? 'Włączono Tryb Awaryjny (Offline) — sprzedaż POS działa bez przerw, a faktury są kolejkowane do KSeF.'
-        : 'Przywrócono Tryb Online — można wysłać oczekującą kolejkę faktur do KSeF.',
+        ? 'Włączono Tryb Offline24 — faktury otrzymują podwójny kod QR (OFFLINE + CERTYFIKAT) i trafiają do kolejki KSeF.'
+        : 'Przywrócono połączenie z KSeF 2.0 Online.',
       'info'
     );
   };
@@ -147,7 +225,7 @@ export const App: React.FC = () => {
       handleAuthenticated(res.company, res.user, res.user.role === 'CASHIER');
       setShiftPin('');
       setShowShiftModal(false);
-      notify(`Przełączono zmianę stanowiska na: ${res.user.full_name} (${ROLE_LABELS[res.user.role]})`, 'success');
+      notify(`Zmiana operatora: ${res.user.full_name}`, 'success');
     } catch (err: any) {
       notify(err.message, 'error');
     }
@@ -161,172 +239,198 @@ export const App: React.FC = () => {
   const isOffline = data?.settings.offline_mode === 'true';
 
   return (
-    <div className="h-screen w-screen bg-slate-950 text-slate-100 flex flex-col overflow-hidden">
-      {/* TOP SHORTCUT BAR (Górny pasek skrótów) */}
-      <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-black text-sm">
-              FF
-            </div>
-            <div>
-              <div className="text-sm font-bold text-white leading-tight">FaktuFlow</div>
-              <div className="text-[10px] text-indigo-300 leading-tight truncate max-w-52">{company.name}</div>
-            </div>
-          </div>
-
-          <div className="h-6 w-px bg-slate-800 mx-1" />
-
-          {/* Quick Shortcuts */}
-          <div className="hidden md:flex items-center gap-1.5">
-            {allowedSections.includes('pos') && (
-              <button
-                type="button"
-                onClick={() => setActiveSection('pos')}
-                className="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <ShoppingCart className="w-3.5 h-3.5" /> Kasa POS
-              </button>
-            )}
-            {allowedSections.includes('invoicing') && user.role !== 'ACCOUNTANT' && (
-              <button
-                type="button"
-                onClick={() => setActiveSection('invoicing')}
-                className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <FileCheck2 className="w-3.5 h-3.5" /> Faktury / KSeF
-              </button>
-            )}
-            {allowedSections.includes('warehouse') && (
-              <button
-                type="button"
-                onClick={() => setActiveSection('warehouse')}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Boxes className="w-3.5 h-3.5" /> Stany i PZ
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Right Controls: Online/Offline Switch, Shift PIN Switch, Logged User Role, AI Drawer Toggle */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleOfflineMode}
-            title="Przełącz tryb pracy z internetem / tryb awaryjny offline"
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${
-              isOffline
-                ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-            }`}
-          >
-            {isOffline ? <WifiOff className="w-3.5 h-3.5" /> : <Wifi className="w-3.5 h-3.5" />}
-            {isOffline ? 'Tryb Offline (Kolejka KSeF)' : 'Online • KSeF Aktywny'}
-          </button>
-
+    <div className="h-screen w-screen bg-[#dfe3e8] text-[#1e242b] flex flex-col overflow-hidden">
+      {/* 1. CLASSIC WINDOWS MENU BAR */}
+      <div className="h-7 bg-[#f5f7fa] border-b border-[#c5ccd6] px-3 flex items-center justify-between text-xs select-none shrink-0">
+        <div className="flex items-center gap-4">
+          <span className="font-bold text-[#1d467d]">FaktuFlow ERP</span>
           <button
             type="button"
             onClick={() => setShowShiftModal(true)}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+            className="hover:text-[#1d467d] cursor-pointer"
           >
-            <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Zmień kasjera (PIN)</span>
+            Podmiot / Zmiana operatora
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setInsertSignal((n) => n + 1);
+            }}
+            className="hover:text-[#1d467d] cursor-pointer"
+          >
+            Dokumenty [Ins]
+          </button>
+          <button
+            type="button"
+            onClick={toggleOfflineMode}
+            className="hover:text-[#1d467d] cursor-pointer"
+          >
+            Bramka KSeF 2.0 ({isOffline ? 'Tryb Offline24' : 'Online'})
+          </button>
+          <button
+            type="button"
+            onClick={() => setAiDrawerOpen((v) => !v)}
+            className="hover:text-[#1d467d] cursor-pointer"
+          >
+            Asystent AI [F9]
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowShortcutsHelp(true)}
+            className="hover:text-[#1d467d] flex items-center gap-1 cursor-pointer"
+          >
+            <Keyboard className="w-3.5 h-3.5" /> Skróty klawiszowe
+          </button>
+        </div>
+        <div className="text-[11px] text-[#475569] hidden sm:block">
+          Podmiot: <strong className="text-[#1e293b]">{company.name}</strong> (NIP: {company.nip})
+        </div>
+      </div>
+
+      {/* 2. CLASSIC WINDOWS TOOLBAR (Górny pasek skrótów) */}
+      <header className="bg-gradient-to-b from-[#f4f6f9] to-[#e4e9f0] border-b border-[#b8c2cf] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {allowedSections.includes('pos') && (
+            <button
+              type="button"
+              onClick={() => setActiveSection('pos')}
+              className={activeSection === 'pos' ? 'erp-btn-primary' : 'erp-btn'}
+            >
+              <ShoppingCart className="w-3.5 h-3.5" /> [F1] Kasa POS
+            </button>
+          )}
+          {allowedSections.includes('invoicing') && user.role !== 'ACCOUNTANT' && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSection('invoicing');
+                setTimeout(() => setInsertSignal((n) => n + 1), 30);
+              }}
+              className="erp-btn"
+            >
+              <FileCheck2 className="w-3.5 h-3.5 text-[#1d467d]" /> [Ins] Nowa Faktura
+            </button>
+          )}
+          {allowedSections.includes('warehouse') && (
+            <button
+              type="button"
+              onClick={() => setActiveSection('warehouse')}
+              className="erp-btn"
+            >
+              <Boxes className="w-3.5 h-3.5 text-[#1d467d]" /> [F3] Magazyn / PZ
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => refreshData().then(() => notify('Odświeżono widok z bazy danych.', 'info'))}
+            className="erp-btn"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> [F5] Odśwież
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleOfflineMode}
+            className={`erp-btn ${
+              isOffline ? '!bg-[#fdf3e1] !border-[#dfc088] !text-[#784b08]' : '!bg-[#e6f3ea] !border-[#9fc9ac] !text-[#1f5932]'
+            }`}
+          >
+            {isOffline ? <WifiOff className="w-3.5 h-3.5" /> : <Wifi className="w-3.5 h-3.5" />}
+            {isOffline ? 'KSeF: Tryb Offline24' : 'KSeF 2.0: Połączony'}
           </button>
 
-          <div className="hidden lg:block text-right px-2">
-            <div className="text-xs font-bold text-white leading-tight">{user.full_name}</div>
-            <div className="text-[10px] text-indigo-300 leading-tight">{ROLE_LABELS[user.role]}</div>
-          </div>
+          <button type="button" onClick={() => setShowShiftModal(true)} className="erp-btn">
+            <CreditCard className="w-3.5 h-3.5 text-[#1d467d]" /> Zmień kasjera (PIN)
+          </button>
 
           <button
             type="button"
             onClick={() => setAiDrawerOpen((v) => !v)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
-              aiDrawerOpen
-                ? 'bg-indigo-600 border-indigo-500 text-white shadow'
-                : 'bg-slate-800 border-slate-700 text-indigo-300 hover:text-white'
-            }`}
+            className={aiDrawerOpen ? 'erp-btn-primary' : 'erp-btn'}
           >
-            <Bot className="w-4 h-4" /> Asystent AI
+            <Bot className="w-3.5 h-3.5" /> [F9] Asystent AI
           </button>
 
           <button
             type="button"
-            onClick={handleLogout}
-            title="Wyloguj do ekranu wyboru podmiotu"
-            className="p-2 rounded-lg bg-slate-800 hover:bg-rose-950 text-slate-300 hover:text-rose-300 cursor-pointer"
+            onClick={() => setShowShortcutsHelp(true)}
+            title="Wykaz skrótów klawiszowych"
+            className="erp-btn !px-2"
           >
-            <LogOut className="w-4 h-4" />
+            <HelpCircle className="w-3.5 h-3.5 text-[#1d467d]" />
+          </button>
+
+          <button type="button" onClick={handleLogout} title="Wyloguj operatora" className="erp-btn-danger">
+            <LogOut className="w-3.5 h-3.5" /> Wyloguj
           </button>
         </div>
       </header>
 
-      {/* BODY: LEFT SECTION MENU + CENTRAL WORKSPACE + RIGHT SLIDE-OUT AI ASSISTANT */}
+      {/* 3. MAIN WORKSPACE: LEFT MODULE LIST + CENTER TABLES/PANELS + RIGHT SLIDE-OUT AI */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Left Sidebar Menu (filtered by role permissions) */}
-        <nav className="w-56 bg-slate-900 border-r border-slate-800 p-2.5 flex flex-col justify-between shrink-0 overflow-y-auto">
-          <div className="space-y-1">
-            <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Sekcje systemu
+        {/* Left Classic Module Tree */}
+        <nav className="w-56 bg-[#eef1f5] border-r border-[#b8c2cf] p-2 flex flex-col justify-between shrink-0 overflow-y-auto">
+          <div>
+            <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-[#475569] border-b border-[#cfd6e0] mb-1.5">
+              Moduły programu
             </div>
-            {NAV_ITEMS.filter((item) => allowedSections.includes(item.id)).map((item) => {
-              const active = activeSection === item.id;
-              const badgeCount = data && item.badge ? item.badge(data) : 0;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveSection(item.id)}
-                  className={`w-full px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between transition cursor-pointer ${
-                    active
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                      : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    {item.icon}
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {badgeCount > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        active ? 'bg-white text-indigo-700' : 'bg-amber-500/20 text-amber-300'
-                      }`}
-                    >
-                      {badgeCount}
+            <div className="space-y-0.5">
+              {NAV_ITEMS.filter((item) => allowedSections.includes(item.id)).map((item) => {
+                const active = activeSection === item.id;
+                const badgeCount = data && item.badge ? item.badge(data) : 0;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveSection(item.id)}
+                    className={`w-full px-2.5 py-2 rounded-[2px] text-xs font-semibold flex items-center justify-between cursor-pointer border ${
+                      active
+                        ? 'bg-[#1d467d] border-[#153561] text-white'
+                        : 'bg-transparent border-transparent text-[#1e293b] hover:bg-[#dfe6f0] hover:border-[#c2cddb]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      {item.icon}
+                      <span className="truncate">{item.label}</span>
                     </span>
-                  )}
-                </button>
-              );
-            })}
+                    <span className="flex items-center gap-1 shrink-0">
+                      {badgeCount > 0 && (
+                        <span
+                          className={`px-1.5 py-0.2 rounded-[2px] text-[10px] font-bold ${
+                            active ? 'bg-white text-[#1d467d]' : 'bg-[#fdf3e1] border border-[#dfc088] text-[#784b08]'
+                          }`}
+                        >
+                          {badgeCount}
+                        </span>
+                      )}
+                      {item.hotkey && (
+                        <span className={`text-[10px] font-mono ${active ? 'text-[#c8daf2]' : 'text-[#64748b]'}`}>
+                          {item.hotkey}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 space-y-1">
-            <div className="flex items-center justify-between">
-              <span>Baza SQLite</span>
-              <button
-                type="button"
-                onClick={() => refreshData()}
-                className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" /> Odśwież
-              </button>
+          <div className="p-2.5 bg-white border border-[#c5ccd6] rounded-[2px] text-[11px] text-[#334155] space-y-1">
+            <div className="font-bold text-[#1e293b] truncate">{user.full_name}</div>
+            <div className="text-[10px] text-[#475569]">{ROLE_LABELS[user.role]}</div>
+            <div className="pt-1 border-t border-[#e1e6ed] font-mono text-[10px] text-[#1f5932] truncate">
+              Plik: {company.dbFile}
             </div>
-            <div className="font-mono text-[10px] text-emerald-400 truncate">{company.dbFile}</div>
-            {data && (
-              <div className="text-[10px] text-slate-500">
-                LAN: {data.lanIps[0]}:{data.port}
-              </div>
-            )}
           </div>
         </nav>
 
         {/* Central Workspace */}
-        <main className="flex-1 min-w-0 p-3.5 overflow-hidden bg-slate-950">
+        <main className="flex-1 min-w-0 p-2.5 overflow-hidden bg-[#dfe3e8]">
           {!data ? (
-            <div className="h-full flex items-center justify-center text-sm text-slate-400">
-              Wczytywanie lokalnej bazy danych SQLite...
+            <div className="h-full erp-panel flex items-center justify-center text-xs text-[#475569]">
+              Odczytywanie kartotek z lokalnej bazy danych SQLite...
             </div>
           ) : (
             <>
@@ -353,22 +457,41 @@ export const App: React.FC = () => {
                 />
               )}
               {activeSection === 'warehouse' && (
-                <WarehouseSection data={data} user={user} onRefresh={refreshData} notify={notify} />
+                <WarehouseSection
+                  data={data}
+                  user={user}
+                  insertTrigger={insertSignal}
+                  onRefresh={refreshData}
+                  notify={notify}
+                />
               )}
               {activeSection === 'invoicing' && (
                 <InvoicingKsefSection
                   data={data}
                   user={user}
+                  insertTrigger={insertSignal}
                   onRefresh={refreshData}
                   onPrintDoc={setPrintDoc}
                   notify={notify}
                 />
               )}
               {activeSection === 'contractors' && (
-                <ContractorsSection data={data} user={user} onRefresh={refreshData} notify={notify} />
+                <ContractorsSection
+                  data={data}
+                  user={user}
+                  insertTrigger={insertSignal}
+                  onRefresh={refreshData}
+                  notify={notify}
+                />
               )}
               {activeSection === 'finance' && (
-                <FinanceSection data={data} user={user} onRefresh={refreshData} notify={notify} />
+                <FinanceSection
+                  data={data}
+                  user={user}
+                  insertTrigger={insertSignal}
+                  onRefresh={refreshData}
+                  notify={notify}
+                />
               )}
               {activeSection === 'reports' && <ReportsSection data={data} notify={notify} />}
               {activeSection === 'ai' && (
@@ -399,7 +522,7 @@ export const App: React.FC = () => {
               if (allowedSections.includes(sec)) {
                 setActiveSection(sec);
               } else {
-                notify('Twoja rola nie posiada dostępu do tej sekcji.', 'error');
+                notify('Brak uprawnień roli do tej sekcji.', 'error');
               }
             }}
             onRefresh={refreshData}
@@ -408,67 +531,138 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {/* Print / e-Invoice PDF Modal */}
-      {data && (
-        <DocumentPrintModal
-          doc={printDoc}
-          company={data.company}
-          onClose={() => setPrintDoc(null)}
-        />
-      )}
+      {/* 4. CLASSIC WINDOWS STATUS BAR */}
+      <footer className="h-6 bg-[#eef1f5] border-t border-[#b8c2cf] px-3 flex items-center justify-between text-[11px] text-[#334155] shrink-0 select-none">
+        <div className="flex items-center gap-3 truncate">
+          <span>
+            Operator: <strong>{user.full_name}</strong> ({user.login})
+          </span>
+          <span className="text-[#94a3b8]">|</span>
+          <span className="hidden md:inline">
+            Skróty: <strong>[F1]</strong> POS • <strong>[F2]</strong> Sprzedaż • <strong>[F3]</strong> Magazyn •{' '}
+            <strong>[F4]</strong> KSeF • <strong>[Ins]</strong> Dodaj nowy • <strong>[F5]</strong> Odśwież •{' '}
+            <strong>[F9]</strong> Panel AI • <strong>[Esc]</strong> Zamknij
+          </span>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          {data && (
+            <span>
+              LAN: {data.lanIps[0]}:{data.port}
+            </span>
+          )}
+          <span className="text-[#94a3b8]">|</span>
+          <span className="font-mono font-semibold">{clock}</span>
+        </div>
+      </footer>
 
-      {/* Quick Cashier Shift Switch Modal (PIN) */}
+      {/* Print / e-Invoice PDF Modal with KSeF 2.0 QR Codes */}
+      {data && <DocumentPrintModal doc={printDoc} company={data.company} onClose={() => setPrintDoc(null)} />}
+
+      {/* Shift Switch Modal */}
       {showShiftModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <form
             onSubmit={handleShiftSwitch}
-            className="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 space-y-4"
+            className="bg-white border border-[#8e9bab] rounded-[3px] max-w-sm w-full shadow-lg overflow-hidden"
           >
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-emerald-400" />
-              Szybkie przełączenie zmiany (PIN / Karta)
-            </h3>
-            <p className="text-xs text-slate-400">
-              Podaj swój 4-cyfrowy kod PIN (np. <code>1111</code> Właściciel, <code>2222</code> Kierownik,{' '}
-              <code>3333</code> Kasjer, <code>4444</code> Magazynier, <code>5555</code> Księgowość):
-            </p>
-            <input
-              type="password"
-              value={shiftPin}
-              onChange={(e) => setShiftPin(e.target.value)}
-              placeholder="Kod PIN..."
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-center font-mono text-lg text-white"
-              autoFocus
-              required
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowShiftModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold cursor-pointer"
-              >
-                Anuluj
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-              >
-                Przełącz użytkownika
-              </button>
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold">
+              Szybkie przełączenie zmiany operatora (kod PIN)
+            </div>
+            <div className="p-4 space-y-3 text-xs">
+              <p className="text-[#334155]">
+                Podaj 4-cyfrowy kod PIN operatora (<code>1111</code> Właściciel, <code>2222</code> Kierownik,{' '}
+                <code>3333</code> Kasjer, <code>4444</code> Magazynier, <code>5555</code> Księgowość):
+              </p>
+              <input
+                type="password"
+                value={shiftPin}
+                onChange={(e) => setShiftPin(e.target.value)}
+                placeholder="Kod PIN..."
+                className="erp-input w-full text-center font-mono !text-base"
+                autoFocus
+                required
+              />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowShiftModal(false)} className="erp-btn">
+                  Anuluj
+                </button>
+                <button type="submit" className="erp-btn-primary">
+                  Przełącz operatora
+                </button>
+              </div>
             </div>
           </form>
         </div>
       )}
 
-      {/* Toast Notification */}
+      {/* Keyboard Shortcuts Help Modal */}
+      {showShortcutsHelp && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white border border-[#8e9bab] rounded-[3px] max-w-md w-full shadow-lg overflow-hidden">
+            <div className="bg-[#1d467d] text-white px-4 py-2 text-xs font-bold flex justify-between">
+              <span>Standardowe skróty klawiszowe systemu ERP</span>
+              <button type="button" onClick={() => setShowShortcutsHelp(false)} className="cursor-pointer">
+                ✕
+              </button>
+            </div>
+            <div className="p-4 text-xs space-y-2">
+              <table className="erp-table">
+                <thead>
+                  <tr>
+                    <th>Klawisz</th>
+                    <th>Działanie w systemie FaktuFlow</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="font-mono font-bold">F1</td>
+                    <td>Otwórz Stanowisko Kasowe POS</td>
+                  </tr>
+                  <tr>
+                    <td className="font-mono font-bold">F2 / F3 / F4</td>
+                    <td>Sprzedaż / Magazyn / Fakturowanie i KSeF</td>
+                  </tr>
+                  <tr>
+                    <td className="font-mono font-bold">F6 / F7 / F8</td>
+                    <td>Kontrahenci / Finanse / Raporty JPK</td>
+                  </tr>
+                  <tr>
+                    <td className="font-mono font-bold">Insert (lub Ctrl+N)</td>
+                    <td>Dodaj nowy dokument / towar / kontrahenta w aktywnym module</td>
+                  </tr>
+                  <tr>
+                    <td className="font-mono font-bold">F5</td>
+                    <td>Odśwież aktywną listę z bazy danych SQLite</td>
+                  </tr>
+                  <tr>
+                    <td className="font-mono font-bold">F9</td>
+                    <td>Wysuń / schowaj boczny panel Asystenta AI</td>
+                  </tr>
+                  <tr>
+                    <td className="font-mono font-bold">Esc</td>
+                    <td>Zamknij aktywne okno dialogowe / podgląd wydruku</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div className="flex justify-end pt-2">
+                <button type="button" onClick={() => setShowShortcutsHelp(false)} className="erp-btn-primary">
+                  Zamknij [Esc]
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Classic Notification Bar */}
       {toast && (
         <div
-          className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl border shadow-2xl text-xs font-semibold ${
+          className={`fixed bottom-8 right-4 z-50 px-4 py-2.5 rounded-[3px] border shadow-md text-xs font-semibold ${
             toast.type === 'success'
-              ? 'bg-emerald-950 border-emerald-500 text-emerald-200'
+              ? 'bg-[#e6f3ea] border-[#7ab38b] text-[#174a27]'
               : toast.type === 'error'
-              ? 'bg-rose-950 border-rose-500 text-rose-200'
-              : 'bg-indigo-950 border-indigo-500 text-indigo-200'
+              ? 'bg-[#fbeaea] border-[#d48787] text-[#7d1818]'
+              : 'bg-[#e8eff8] border-[#8eaad1] text-[#143766]'
           }`}
         >
           {toast.msg}
