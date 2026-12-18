@@ -4,7 +4,7 @@ title Wypchniecie FaktuFlow na GitHub (APK_fakutry)
 cd /d "%~dp0"
 echo ============================================================
 echo   Wysylanie projektu FaktuFlow na GitHub:
-echo   https://github.com/PiotrZiemianin/APK_fakutry.git
+echo   https://github.com/PiotrZiemianin/APK_faktury.git
 echo ============================================================
 echo.
 echo Jesli pojawi sie okienko logowania GitHub, kliknij "Sign in with your browser".
